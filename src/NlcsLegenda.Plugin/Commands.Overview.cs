@@ -82,6 +82,12 @@ public partial class Commands
 
     private static void LinkOverviewSource(Database db, OverviewLegend item, ManualEntry manual, LegendEntry source)
     {
+        if (item.Settings.SourceFiles.Count > 0)
+        {
+            manual.Link = LinkedLegendExamples.FindFile(item.Settings, source.Sources);
+            manual.LinkedSources = source.Sources.ToList();
+            return;
+        }
         using var tr = db.TransactionManager.StartTransaction();
         var link = LinkedLegendExamples.Find(db, tr, source.Sources);
         if (item.Settings.UseViewportAppearance && item.Settings.SourceViewportHandles.Count == 1)
@@ -116,15 +122,15 @@ public partial class Commands
             {
                 LegendRowSamples.Seed(db, tr, definition, result);
                 LegendStore.Save(db, tr, registry);
-                tr.Commit();
             }
             definition.Settings = item.Settings;
             result = ManagedLegendExamples.Prepare(db, tr, definition, result);
-            result = LegendRowSamples.Retain(result, definition);
+            result = LegendRowSamples.Retain(result, definition, refresh: true);
             item.SourceCandidates = result.Entries;
-            var composition = LegendComposition.Apply(definition, result.Entries);
+            var composition = LegendComposition.Apply(definition, result.Entries, refresh: true);
             result = result.WithEntries(composition.Entries);
         }
+        tr.Commit();
         return result.Entries;
     }
 
@@ -147,6 +153,7 @@ public partial class Commands
                 target.Settings.ManualMergeGroups = item.Settings.ManualMergeGroups.Select(g => g.Clone()).ToList();
                 target.Settings.ExampleLibraryPath = item.Settings.ExampleLibraryPath;
                 target.Settings.ExampleOverrides = new Dictionary<string, string>(item.Settings.ExampleOverrides, StringComparer.Ordinal);
+                LegendRowSamples.ForgetRemoved(target, item.Settings);
                 target.Settings.ManualEntries = item.Settings.ManualEntries.Select(e => e.Clone()).ToList();
                 target.Settings.SortMode = item.Settings.SortMode;
                 target.Settings.ManualEntryOrder = new List<string>(item.Settings.ManualEntryOrder);

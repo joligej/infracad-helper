@@ -37,13 +37,14 @@ public sealed record ExampleDisplay(string Color, string Linetype, int LineWeigh
 public sealed class LegendObjectLink
 {
     public string DrawingId { get; set; } = "";
+    public string SourceName { get; set; } = "";
     public List<string> ContainerHandles { get; set; } = new();
     public string ObjectHandle { get; set; } = "";
     public string Component { get; set; } = "";
     public string ProfileViewHandle { get; set; } = "";
     public string MapViewportHandle { get; set; } = "";
     public string Label { get; set; } = "";
-    public LegendObjectLink Clone() => new() { DrawingId = DrawingId, ContainerHandles = new(ContainerHandles),
+    public LegendObjectLink Clone() => new() { DrawingId = DrawingId, SourceName = SourceName, ContainerHandles = new(ContainerHandles),
         ObjectHandle = ObjectHandle, Component = Component, ProfileViewHandle = ProfileViewHandle, MapViewportHandle = MapViewportHandle, Label = Label };
 }
 

@@ -6,10 +6,11 @@ namespace NlcsLegenda.Plugin;
 
 public sealed class AnalysisResult
 {
+    internal string SourceStamp { get; init; } = "";
     public IReadOnlySet<string> SuppressedSourceIds { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<LegendChange> Coverage { get; init; } = Array.Empty<LegendChange>();
     public AnalysisResult WithEntries(IReadOnlyList<LegendEntry> entries) => new() {
-        SuppressedSourceIds = SuppressedSourceIds, Coverage = Coverage, Entries = entries, EntryObjects = EntryObjects, HatchSamples = HatchSamples, SymbolSamples = SymbolSamples,
+        SourceStamp = SourceStamp, SuppressedSourceIds = SuppressedSourceIds, Coverage = Coverage, Entries = entries, EntryObjects = EntryObjects, HatchSamples = HatchSamples, SymbolSamples = SymbolSamples,
         LayerStyles = LayerStyles, UsedNlcsLayerCount = UsedNlcsLayerCount, UsedCustomLayerCount = UsedCustomLayerCount,
         DescribedLayerCount = DescribedLayerCount, AttrDescribedLayerCount = AttrDescribedLayerCount, ExcludedNlcsLayerCount = ExcludedNlcsLayerCount };
 
@@ -40,6 +41,16 @@ public sealed class AnalysisResult
 
 public sealed class LayerDisplayStyle
 {
+    [System.Text.Json.Serialization.JsonInclude]
+    internal SourceFile? FileLinetype { get; set; }
+
+    internal void RememberLinetype(Database source, Transaction tr)
+    {
+        if (FileLinetype is not null || LinetypeIdentity == "Continuous") return;
+        var types = (LinetypeTable)tr.GetObject(source.LinetypeTableId, OpenMode.ForRead);
+        FileLinetype = SourceFile.From(types[Linetype]);
+    }
+
     public required Autodesk.AutoCAD.Colors.Color Color { get; init; }
 
     public string Linetype { get; init; } = "Continuous";
@@ -56,7 +67,7 @@ public sealed class LayerDisplayStyle
         new(Autodesk.AutoCAD.Colors.TransparencyMethod.ByAlpha, 255);
 }
 
-public static class DrawingAnalyzer
+public static partial class DrawingAnalyzer
 {
     private sealed class Collector
     {
@@ -65,7 +76,7 @@ public static class DrawingAnalyzer
         public bool TrackSuppressedContents;
         public readonly HashSet<string> Suppressed = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<(ObjectId, string)> _suppressedBlocks = new();
-        public void Skip(Entity entity, Transaction tr, string xref, string reason)
+        public void Skip(Entity entity, Transaction tr, string xref, string reason, bool includeContents = true)
         {
             Suppressed.Add(xref.ToUpperInvariant() + ":" + entity.ObjectId.NonForwardedHandle);
             void Contents(Entity current, string source, HashSet<ObjectId> path)
@@ -83,7 +94,7 @@ public static class DrawingAnalyzer
                 }
                 finally { path.Remove(reference.BlockTableRecord); }
             }
-            if (TrackSuppressedContents) Contents(entity, xref, new());
+            if (includeContents && TrackSuppressedContents) Contents(entity, xref, new());
             var key = (xref.Length > 0 ? xref + "|" + LayerNaming.LocalName(entity.Layer) : entity.Layer, entity.GetType().Name, reason);
             Skipped[key] = Skipped.GetValueOrDefault(key) + 1;
         }
@@ -92,6 +103,10 @@ public static class DrawingAnalyzer
         public readonly Dictionary<string, string> Choices = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<(string Id, NlcsStatus Status, NlcsDrawType Type)> Exclusions = new();
         public bool TrackSources;
+        public bool Direct;
+        public readonly List<LayerSample> FileSamples = new();
+        public readonly Dictionary<string, string> FileDescriptions = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<(ObjectId, ObjectId), bool> VisibleSymbols = new();
         public required string[] KlicGroupFields;
         public SourceViewport? Viewport;
         public readonly Dictionary<string, ObjectId> SeenViews = new();
@@ -114,6 +129,7 @@ public static class DrawingAnalyzer
             if (!SourceStyles.TryGetValue(key, out var source))
             {
                 source = (LayerNaming.LocalName(entity.Layer) == "0", EntityLayerStyle(entity, tr, viewport: Viewport?.Appearance == true ? Viewport.Id : ObjectId.Null));
+                if (Direct) source.Style.RememberLinetype(entity.Database, tr);
                 SourceStyles.Add(key, source);
             }
             return source.Inherits && parent is not null ? parent : source.Style;
@@ -162,22 +178,26 @@ public static class DrawingAnalyzer
         // cycli stoppen, herhaalde invoegingen afzonderlijk tellen
         var path = new HashSet<ObjectId>();
 
-        var views = SourceViewport.Read(db, tr, settings);
-        foreach (var view in views.Length == 0 ? new SourceViewport?[] { null } : views)
+        string stamp = "";
+        if (settings.SourceFiles.Count > 0) stamp = CollectFiles(db, c, settings);
+        else
         {
-            c.Viewport = view;
-            if (selection is not null)
+            var views = SourceViewport.Read(db, tr, settings);
+            foreach (var view in views.Length == 0 ? new SourceViewport?[] { null } : views)
             {
-                foreach (var entity in selection.Select(id => tr.GetObject(id, OpenMode.ForRead)).OfType<Entity>())
-                    Process(entity, tr, c, settings, path, 0, Matrix3d.Identity, sourceXref: string.Empty);
-            }
-            else
-            {
-                var msId = SymbolUtilityServices.GetBlockModelSpaceId(db);
-                CollectFromBlock(msId, tr, c, settings, path, 0, Matrix3d.Identity, sourceXref: string.Empty);
+                c.Viewport = view;
+                if (selection is not null)
+                {
+                    foreach (var entity in selection.Select(id => tr.GetObject(id, OpenMode.ForRead)).OfType<Entity>())
+                        Process(entity, tr, c, settings, path, 0, Matrix3d.Identity, sourceXref: string.Empty);
+                }
+                else
+                {
+                    var msId = SymbolUtilityServices.GetBlockModelSpaceId(db);
+                    CollectFromBlock(msId, tr, c, settings, path, 0, Matrix3d.Identity, sourceXref: string.Empty);
+                }
             }
         }
-
         foreach (var choice in settings.RowChoices)
             for (int i = 0; i < choice.Sources.Count; i++)
                 if (choice.Sources[i].DrawingId.Length == 0 && c.CurrentSources.TryGetValue(choice.Sources[i].Id, out var source))
@@ -189,7 +209,7 @@ public static class DrawingAnalyzer
             .ThenBy(layer => layer.RenderIdentity, StringComparer.Ordinal)
             .ThenBy(layer => layer.Raw, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var descriptions = ReadLayerDescriptions(db, tr, parsedLayers);
+        var descriptions = ReadLayerDescriptions(db, tr, parsedLayers, settings.SourceFiles.Count > 0 ? c.FileDescriptions : null);
         var attrDesc = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var kv in c.AttrOms)
             attrDesc[kv.Key] = kv.Value.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).First().Key;
@@ -274,12 +294,12 @@ public static class DrawingAnalyzer
                 if (c.Styles.TryGetValue(name, out var display)) details.Add($"{display.Color}; {LayerNaming.LocalName(display.Linetype)}; lijnschaal {display.LinetypeScale:0.###}; {display.LineWeight}; transparantie {(display.Transparency.Method == Autodesk.AutoCAD.Colors.TransparencyMethod.ByAlpha ? (100 - display.Transparency.Alpha * 100 / 255) + "%" : display.Transparency.Method == Autodesk.AutoCAD.Colors.TransparencyMethod.ByBlock ? "volgens blok" : "volgens laag")}");
             }
             entry.VariantDetails = string.Join(Environment.NewLine, details.Distinct());
-            entry.SampleIdentity = string.Join(";", entry.SourceRenderLayers.Select(name =>
+            entry.SampleIdentity = string.Join(";", entry.SourceRenderLayers.Where(c.Styles.ContainsKey).Select(name =>
                 SampleSignature(c.Styles[name], c.Hatches.GetValueOrDefault(name), c.SymbolSamples.GetValueOrDefault(name)))
                 .Distinct().OrderBy(value => value, StringComparer.Ordinal));
             entry.SourceAppearance = entry.SampleIdentity;
-            entry.SourceDisplay = entry.SourceRenderLayers.Where(c.Styles.ContainsKey).SelectMany(name => c.SymbolSamples.TryGetValue(name, out var sourceSymbol) && !sourceSymbol.ReferenceId.IsNull
-                ? ManagedLegendExamples.Read(db, tr, new[] { sourceSymbol.ReferenceId }, sourceSymbol.InsertionStyle, sourceSymbol.InsertionLayerStyle, sourceSymbol.SourceViewportId)
+            entry.SourceDisplay = entry.SourceRenderLayers.Where(c.Styles.ContainsKey).SelectMany(name => c.SymbolSamples.TryGetValue(name, out var sourceSymbol) && (sourceSymbol.FileDisplay is not null || !sourceSymbol.ReferenceId.IsNull)
+                ? sourceSymbol.FileDisplay ?? ManagedLegendExamples.Read(db, tr, new[] { sourceSymbol.ReferenceId }, sourceSymbol.InsertionStyle, sourceSymbol.InsertionLayerStyle, sourceSymbol.SourceViewportId)
                 : new[] { ManagedLegendExamples.Display(c.Styles[name]) }).Distinct().ToArray();
             if (settings.ExampleOverrides.TryGetValue(LegendOrder.Key(entry), out var selectedExample) && selectedExample.Length > 0)
             {
@@ -287,7 +307,7 @@ public static class DrawingAnalyzer
                 entry.ExampleMode = ExampleMode.Fixed;
             }
             var overrides = entry.Sources.Select(s => s.Layer).Distinct(StringComparer.OrdinalIgnoreCase)
-                .Where(name => c.Layers.Has(name) && ((LayerTableRecord)tr.GetObject(c.Layers[name], OpenMode.ForRead)).HasOverrides).ToArray();
+                .Where(name => settings.SourceFiles.Count == 0 && c.Layers.Has(name) && ((LayerTableRecord)tr.GetObject(c.Layers[name], OpenMode.ForRead)).HasOverrides).ToArray();
             if (overrides.Length > 0) entry.SourceNotice += " Viewportafwijkingen op: " + string.Join(", ", overrides) + (settings.SourceViewportHandles.Count > 0 && settings.UseViewportAppearance ? ". Legenda volgt de gekozen kaartvensters." : ". Legenda gebruikt de globale laagweergave.");
             if (entry.Description.Equals("Info", StringComparison.OrdinalIgnoreCase) || entry.Description.Equals("Overig", StringComparison.OrdinalIgnoreCase))
             {
@@ -307,7 +327,7 @@ public static class DrawingAnalyzer
         }
         return new AnalysisResult
         {
-            SuppressedSourceIds = c.Suppressed,
+            SourceStamp = stamp, SuppressedSourceIds = c.Suppressed,
             Coverage = c.Unmapped.Select(p => new LegendChange("Niet gekoppeld", p.Key.Layer, $"{p.Value} zichtbare objecten ({p.Key.Type}); koppel via Eigen lagen of neem een eigen regel over."))
                 .Concat(c.Skipped.Select(p => new LegendChange("Niet opgenomen", p.Key.Layer, $"{p.Value} objecten ({p.Key.Kind}): {p.Key.Reason}.")))
                 .Concat(omitted.Select(e => new LegendChange("Uitgesloten", e.Description, LegendUpdatePlan.Describe(e) + "; opgeslagen keuze in Samenstellen of Overzicht."))).ToArray(),
@@ -320,7 +340,7 @@ public static class DrawingAnalyzer
             LayerStyles = c.Styles,
             UsedNlcsLayerCount = c.NlcsSourceLayers.Count,
             UsedCustomLayerCount = c.CustomSourceLayers.Count,
-            DescribedLayerCount = c.NlcsSourceLayers.Count(name => c.Layers.Has(name)
+            DescribedLayerCount = c.NlcsSourceLayers.Count(name => c.FileDescriptions.ContainsKey(name) || settings.SourceFiles.Count == 0 && c.Layers.Has(name)
                 && !string.IsNullOrWhiteSpace(((LayerTableRecord)tr.GetObject(c.Layers[name], OpenMode.ForRead)).Description)),
             AttrDescribedLayerCount = attrDesc.Count,
             ExcludedNlcsLayerCount = c.ExcludedNlcs.Count
@@ -364,6 +384,7 @@ public static class DrawingAnalyzer
         { c.Skip(ent, tr, sourceXref, "laag staat op niet plotten"); return; }
         var layerStyle = c.LayerStyle(ent, tr, inheritedLayerStyle);
         var effectiveStyle = EntityStyle(ent, tr, inheritedStyle, layerStyle, transform);
+        if (c.Direct) effectiveStyle.RememberLinetype(ent.Database, tr);
         var block = ent as BlockReference;
         var definition = block is not null && !block.BlockTableRecord.IsNull
             ? tr.GetObject(block.BlockTableRecord, OpenMode.ForRead) as BlockTableRecord : null;
@@ -386,6 +407,7 @@ public static class DrawingAnalyzer
                 var nestedOrientation = (orientation ?? SymbolOrientation.Root).Nested(br, tr);
                 if (def.IsFromExternalReference)
                 {
+                    if (c.Direct) return;
                     string childSource = string.IsNullOrEmpty(sourceXref) ? def.Name : sourceXref + "|" + LayerNaming.LocalName(def.Name);
                     var sourceDb = def.GetXrefDatabase(false);
                     if (sourceDb is not null) c.DrawingIds[childSource] = (sourceXref.Length > 0 ? c.DrawingIds.GetValueOrDefault(sourceXref) + ">" : "")
@@ -393,7 +415,7 @@ public static class DrawingAnalyzer
                     if (settings.IsXrefIncluded(childSource))
                         CollectFromBlock(br.BlockTableRecord, tr, c, settings, path, depth + 1, nested,
                             sourceXref: childSource, inheritedStyle: effectiveStyle, inheritedLayerStyle: layerStyle, orientation: nestedOrientation);
-                    else c.Skip(ent, tr, sourceXref, "xref is uitgesloten in Bronnen en inhoud");
+                    else c.Skip(ent, tr, sourceXref, "xref is uitgesloten in Bronnen en inhoud", includeContents: false);
                 }
                 else
                 {
@@ -406,7 +428,7 @@ public static class DrawingAnalyzer
     private static void Record(Entity ent, Transaction tr, Collector c, LegendSettings settings,
         Matrix3d transform, string sourceXref, LayerDisplayStyle style, LayerDisplayStyle layerStyle, LayerDisplayStyle? parentStyle, SymbolOrientation orientation)
     {
-        var layerName = ent.Layer;
+        var layerName = c.Direct ? sourceXref + "|" + ent.Layer : ent.Layer;
         KlicObjectData? metadata = null;
         CustomLayerRule? rule = null;
         NlcsLayerName? parsed;
@@ -442,11 +464,12 @@ public static class DrawingAnalyzer
             else if (ent is Hatch && actualType == NlcsDrawType.Geometrie) actualType = NlcsDrawType.Arcering;
             parsed = CopyLayer(parsed, sourceXref, parsed.Netbeheerder, parsed.KlicGroupKey, actualType);
         }
-        var sourceInfo = SourceInfo(ent, tr, sourceXref, actualType, parsed.Status, c.DrawingIds.GetValueOrDefault(sourceXref) ?? (sourceXref.Length == 0 ? ent.Database.FingerprintGuid.ToString() : ""));
-        if (settings.ExplainExclusion(parsed, c.ChoiceIndex.Includes(sourceInfo)) is { } exclusion)
-        { c.ExcludedNlcs.Add(parsed.LocalName); c.Skip(ent, tr, sourceXref, exclusion); return; }
         if (!settings.IsDrawTypeIncluded(actualType))
         { c.Skip(ent, tr, sourceXref, "objectsoort staat uit in Bronnen en inhoud"); return; }
+        var sourceInfo = SourceInfo(ent, tr, sourceXref, actualType, parsed.Status, c.DrawingIds.GetValueOrDefault(sourceXref) ?? (sourceXref.Length == 0 ? ent.Database.FingerprintGuid.ToString() : ""));
+        var choices = c.ChoiceIndex.Find(new[] { sourceInfo });
+        if (settings.ExplainExclusion(parsed, choices.LastOrDefault(choice => choice.Excluded.HasValue)?.Excluded == false) is { } exclusion)
+        { c.ExcludedNlcs.Add(parsed.LocalName); c.Skip(ent, tr, sourceXref, exclusion); return; }
         if (!EntityMatchesType(ent, actualType)) return;
 
         HatchSample? hatch = ent is Hatch h ? HatchSample.From(h, transform) : null;
@@ -462,7 +485,10 @@ public static class DrawingAnalyzer
         SymbolSample? symbol = null;
         if (ent is BlockReference br && parsed.DrawType == NlcsDrawType.Symbool)
         {
-            if (!HasSymbolGeometry(br.BlockTableRecord, tr, settings.IncludeInvisibleLayers, new HashSet<ObjectId>(), c.Viewport)) return;
+            var visibleKey = (br.BlockTableRecord, c.Viewport?.Id ?? ObjectId.Null);
+            if (!c.VisibleSymbols.TryGetValue(visibleKey, out bool visible))
+                c.VisibleSymbols[visibleKey] = visible = HasSymbolGeometry(br.BlockTableRecord, tr, settings.IncludeInvisibleLayers, new(), c.Viewport);
+            if (!visible) return;
             string blockName = ((BlockTableRecord)tr.GetObject(br.BlockTableRecord, OpenMode.ForRead)).Name;
             if (string.IsNullOrWhiteSpace(blockName)) return;
             var id = br.BlockTableRecord;
@@ -503,7 +529,6 @@ public static class DrawingAnalyzer
         }
         string sourceId = sourceInfo.Id;
         c.CurrentSources[sourceInfo.Id] = sourceInfo;
-        var choices = c.ChoiceIndex.Find(new[] { sourceInfo });
         bool excluded = choices.LastOrDefault(choice => choice.Excluded.HasValue)?.Excluded ?? sourceInfo.IdentityKeys.Any(id => c.Exclusions.Contains((id, parsed.Status, actualType)));
         string descriptionChoice = choices.LastOrDefault(choice => choice.Description is { Length: > 0 })?.Description ?? "";
         var chosenExample = choices.LastOrDefault(choice => choice.Example is not null || choice.AutomaticExample);
@@ -616,6 +641,7 @@ public static class DrawingAnalyzer
         return new LayerDisplayStyle
         {
             Color = color,
+            FileLinetype = inheritedLine?.FileLinetype,
             Linetype = inheritedLine?.Linetype ?? entity.Linetype,
             LinetypeIdentity = inheritedLine?.LinetypeIdentity ?? LinetypeSignature(entity.LinetypeId, tr),
             LinetypeScale = entity.LinetypeScale,
@@ -822,14 +848,17 @@ public static class DrawingAnalyzer
         HatchSample? Hatch, SymbolSample? Symbol, LayerDisplayStyle Style, string? Description,
         Dictionary<string, int>? Attributes, IReadOnlyList<KlicObjectData> KlicObjects, IReadOnlySet<ObjectId> Objects, IReadOnlyList<LegendSource> Sources, string Choice);
 
-    private static void CoalesceNlcsSources(Collector c)
-    {
-        var samples = c.NlcsRawKeys.Select(key => new LayerSample(c.Parsed[key],
+    private static List<LayerSample> Samples(Collector c) => c.NlcsRawKeys.Select(key => new LayerSample(c.Parsed[key],
             SampleSignature(c.Styles[key], c.Hatches.GetValueOrDefault(key), c.SymbolSamples.GetValueOrDefault(key)) + c.Choices.GetValueOrDefault(key),
             c.Metrics.GetValueOrDefault(key), c.Hatches.GetValueOrDefault(key), c.SymbolSamples.GetValueOrDefault(key),
             c.Styles[key], c.CustomDesc.GetValueOrDefault(key), c.AttrOms.GetValueOrDefault(key),
             c.KlicObjects.TryGetValue(key, out var objects) ? objects : Array.Empty<KlicObjectData>(),
             c.Objects.GetValueOrDefault(key) ?? EmptyObjectIds, c.Sources.GetValueOrDefault(key) ?? new(), c.Choices.GetValueOrDefault(key) ?? "")).ToList();
+
+    private static void CoalesceNlcsSources(Collector c)
+    {
+        var samples = Samples(c);
+        samples.AddRange(c.FileSamples);
         c.Parsed.Clear(); c.Metrics.Clear(); c.Hatches.Clear(); c.SymbolSamples.Clear();
         c.Objects.Clear(); c.Sources.Clear(); c.Choices.Clear();
         c.Styles.Clear(); c.CustomDesc.Clear(); c.AttrOms.Clear(); c.NlcsRawKeys.Clear(); c.KlicObjects.Clear();
@@ -1302,7 +1331,7 @@ public static class DrawingAnalyzer
     }
 
     private static Dictionary<string, string> ReadLayerDescriptions(
-        Database db, Transaction tr, IEnumerable<NlcsLayerName> layers)
+        Database db, Transaction tr, IEnumerable<NlcsLayerName> layers, Dictionary<string, string>? external)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
@@ -1310,11 +1339,12 @@ public static class DrawingAnalyzer
         {
             var sources = new[] { layer.Raw }.Concat(layer.SourceLayers.Select(x => x.SourceLayerName)
                 .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase);
-            foreach (var source in sources.Where(lt.Has))
+            foreach (var source in sources)
             {
-                var record = (LayerTableRecord)tr.GetObject(lt[source], OpenMode.ForRead);
-                if (string.IsNullOrWhiteSpace(record.Description)) continue;
-                var description = LayerDescription.Clean(record.Description, layer);
+                string? text = external is not null ? external.GetValueOrDefault(source)
+                    : lt.Has(source) ? ((LayerTableRecord)tr.GetObject(lt[source], OpenMode.ForRead)).Description : null;
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                var description = LayerDescription.Clean(text, layer);
                 if (description is null) continue;
                 result[layer.EffectiveRenderLayerName] = description;
                 break;

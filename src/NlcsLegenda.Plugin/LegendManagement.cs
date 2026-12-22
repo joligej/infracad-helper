@@ -23,7 +23,7 @@ internal static class LegendManagement
     {
         var removed = new List<string>();
         var groups = (DBDictionary)tr.GetObject(db.GroupDictionaryId, OpenMode.ForRead);
-        var stored = LegendStore.Load(db, tr).Legends.Select(d => d.Id).ToHashSet();
+        var stored = LegendStore.StoredIds(db, tr, registry);
         foreach (var definition in registry.Legends.Where(d => stored.Contains(d.Id) && d.Id != keepId && d.Rows.Count == 0 && d.ApprovedRows.Count == 0
             && d.Settings.ManualEntries.Count == 0 && d.Settings.BlankEntries.Count == 0
             && !LegendViewport.Linked(db, tr, d.Id).Any()).ToArray())
@@ -205,7 +205,24 @@ internal static class LegendManagement
         return ids.Where(id => !id.IsNull && !id.IsErased).Select(id => id.Handle.Value.ToString("X")).ToList();
     }
 
-    private const string RowApplication = "NLCS_LEGENDA_ROW";
+    internal static void RemoveRowData(Entity entity, Transaction tr)
+    {
+        using var row = entity.GetXDataForApplication(RowApplication);
+        if (row is not null)
+        {
+            using var empty = new ResultBuffer(new TypedValue(1001, RowApplication));
+            entity.XData = empty;
+        }
+        if (entity.ExtensionDictionary.IsNull) return;
+        var dictionary = (DBDictionary)tr.GetObject(entity.ExtensionDictionary, OpenMode.ForRead);
+        if (dictionary.Contains(RowApplication))
+        {
+            tr.GetObject(dictionary.GetAt(RowApplication), OpenMode.ForWrite).Erase();
+            if (dictionary.Count == 0) entity.ReleaseExtensionDictionary();
+        }
+    }
+
+    internal const string RowApplication = "NLCS_LEGENDA_ROW";
 
     public static void TagRow(Database db, Transaction tr, IEnumerable<ObjectId> ids, NlcsLegenda.Core.LegendEntry entry)
     {

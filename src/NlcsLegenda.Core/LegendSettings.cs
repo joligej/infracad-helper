@@ -12,6 +12,8 @@ public sealed class LegendSettings
     public bool ReadableProviderNames { get; set; } = true;
     public bool ShowProviderNames { get; set; } = true;
     public bool OutlineLightSamples { get; set; } = true;
+    [Browsable(false)]
+    public List<string> SourceFiles { get; set; } = new();
     public List<string> SourceViewportHandles { get; set; } = new();
     public bool UseViewportAppearance { get; set; } = true;
 
@@ -694,6 +696,7 @@ public sealed class LegendSettings
         foreach (var p in typeof(LegendSettings).GetProperties().Where(p => p is { CanRead: true, CanWrite: true } && !IsCollectionProperty(p)))
             p.SetValue(this, p.GetValue(other));
 
+        SourceFiles = new(other.SourceFiles);
         SourceViewportHandles = new(other.SourceViewportHandles);
         RowChoices = other.RowChoices.Select(c => c.Clone()).ToList();
         SourceRows = other.SourceRows.Select(r => r.Clone()).ToList();
@@ -769,7 +772,7 @@ public sealed class LegendSettings
     }
 
     private static bool IsCollectionProperty(System.Reflection.PropertyInfo p) =>
-        p.Name is nameof(SourceViewportHandles) or nameof(RowChoices) or nameof(SourceRows) or nameof(FinalSourceRows) or nameof(IncludedStatuses) or nameof(IncludedDrawTypes) or nameof(ExcludedDisciplines)
+        p.Name is nameof(SourceFiles) or nameof(SourceViewportHandles) or nameof(RowChoices) or nameof(SourceRows) or nameof(FinalSourceRows) or nameof(IncludedStatuses) or nameof(IncludedDrawTypes) or nameof(ExcludedDisciplines)
             or nameof(ExcludedHoofdgroepen) or nameof(ExcludedEntries) or nameof(KnownEntryKeys)
             or nameof(XrefInclusion) or nameof(ManualEntries) or nameof(CustomStatuses)
             or nameof(CustomLayerRules) or nameof(BlankEntries) or nameof(ManualMergeGroups) or nameof(NonKlicMergedDimensions)
@@ -800,6 +803,8 @@ public sealed class LegendSettings
 
     public bool IsXrefIncluded(string xrefName)
     {
+        if (SourceFiles.Count > 0) return SourceFiles.Any(path =>
+            string.Equals(Path.GetFileNameWithoutExtension(path), xrefName, StringComparison.OrdinalIgnoreCase));
         bool included = IncludeXrefLayers;
         string prefix = string.Empty;
         foreach (var part in xrefName.Split('|', StringSplitOptions.RemoveEmptyEntries))
@@ -834,6 +839,10 @@ public sealed class LegendSettings
     public LegendSettings Normalize()
     {
         ProjectDescriptionsPath = (ProjectDescriptionsPath ?? "").Trim();
+        if (SourceFiles is null || SourceFiles.Any(f => string.IsNullOrWhiteSpace(f) || !Path.IsPathFullyQualified(f)
+            || !string.Equals(Path.GetExtension(f), ".dwg", StringComparison.OrdinalIgnoreCase))
+            || SourceFiles.Distinct(StringComparer.OrdinalIgnoreCase).Count() != SourceFiles.Count)
+            throw new JsonException("Ongeldige DWG-bron.");
         SourceViewportHandles = (SourceViewportHandles ?? new()).Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (SchemaVersion < 1 || SchemaVersion > CurrentSchemaVersion)
             throw new NotSupportedException($"Profielversie {SchemaVersion} wordt niet ondersteund.");
@@ -880,7 +889,7 @@ public sealed class LegendSettings
         {
             manual.LinkedSources ??= new(); manual.ComparisonKey ??= "";
             if (!Enum.IsDefined(manual.ExampleMode) || manual.LinkedSources.Any(s => s is null || !s.IsValid)
-                || manual.Link is { } link && (link.DrawingId is null || link.ObjectHandle is null || link.ObjectHandle.Length == 0
+                || manual.Link is { } link && (link.DrawingId is null || link.SourceName is null || link.ObjectHandle is null || link.ObjectHandle.Length == 0
                     || link.ContainerHandles is null || link.ContainerHandles.Any(h => string.IsNullOrWhiteSpace(h))
                     || link.Component is null || link.ProfileViewHandle is null || link.MapViewportHandle is null || link.Label is null))
                 throw new JsonException("Een eigen regel bevat een ongeldige bronkoppeling.");

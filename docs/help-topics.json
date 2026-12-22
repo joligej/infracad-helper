@@ -29,6 +29,10 @@
     "NLCSLEGENDAVERPLAATSEN": "handleiding--verplaatsen-tussen-modelruimte-en-papierruimte",
     "NLCSLEGENDAVERGELIJKEN": "handleiding--bladen-vergelijken",
     "NLCSLEGENDAOVERNEMEN": "handleiding--een-getekende-regel-overnemen",
+    "NLCSLEGENDABRONBESTANDEN": "handleiding--losse-dwgs-als-bron",
+    "NLCSLEGENDAGEWIJZIGD": "handleiding--gewijzigde-bronbestanden",
+    "NLCSLEGENDAOPSLAG": "handleiding--opslag-en-opschonen",
+    "NLCSLEGENDAPUBLICEREN": "handleiding--publiceren-als-dwg",
     "NLCSLEGENDABRONVENSTER": "handleiding--kaartvensters-kiezen",
     "NLCSLEGENDABRONCONTROLE": "handleiding--kleuren-en-stijlen-van-de-kaart-volgen"
   },

@@ -6,6 +6,7 @@ maken objecten, legenda's en tijdelijke xrefs aan.
 
 | Commando | Doel |
 | --- | --- |
+| `NLCSLEGENDAFILETEST` | Leest een losse DWG, wisselt tussen die DWG en een xref en controleert de eigen tekst, het symbool en de uitgesloten leiding. Controleert het overgeërfde lijnpatroon van de put, de kleur van een genest symbool en de plek van een kopie op papier. Schoont ongebruikte blokken op en publiceert vanuit model en layout onder dezelfde naam. |
 | `NLCSLEGENDALINETYPETEST` / `NLCSLEGENDALINETYPEVERIFY` / `NLCSLEGENDALINETYPECHECK` | Controleert zelfstandige streep-, tekst- en shapepatronen uit reeds geladen xrefs, herstel van afhankelijke legendalagen, nieuwe kleuren/lijndiktes, herhaald bijwerken, AUDIT en twee keer heropenen. |
 | `NLCSLEGENDAMERGEREGRESSION` / `NLCSLEGENDAMERGEVERIFY` | Controleert lijnschalen, arceerschalen/-hoeken en gebruikersarceringen; behoud van kleur, patroon, lijndikte, hoeveelheden en uitsluitingen; waardeteksten en instellingen na heropenen. |
 | `NLCSLEGENDAVIEWPORTREGRESSION` | Controleert linksboven/middelpunt, viewportlaag en plotkeuze, handmatig kader en gekoppelde schaal op 1:200/500/1000. |

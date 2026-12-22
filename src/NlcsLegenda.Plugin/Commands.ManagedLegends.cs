@@ -29,16 +29,16 @@ public partial class Commands
             LegendRowSamples.Seed(doc.Database, tr, definition, analysis);
             analysis = ManagedLegendExamples.Prepare(doc.Database, tr, definition, analysis);
             var check = definition.Clone(); if (!check.CompositionLocked) LegendComposition.Lock(check);
-            var proposals = LegendComposition.Apply(check, analysis.Entries).Proposals;
+            var proposals = LegendComposition.Apply(check, analysis.Entries, refresh: true).Proposals;
             using var dialog = new CompositionDialog(definition, proposals, entry => LegendComposition.ApprovalProblem(check, entry, analysis.Entries));
             if (AcWindows.ShowModalDialog(dialog) != System.Windows.Forms.DialogResult.OK) return;
             if (dialog.Locked && !definition.CompositionLocked) LegendComposition.Lock(definition);
             definition.CompositionLocked = dialog.Locked;
             foreach (var entry in dialog.Approved.Where(e => !definition.ApprovedRows.Any(r => r.OrderKey == LegendOrder.Key(e))))
-                definition.ApprovedRows.Add(new SavedLegendRow { Description = entry.DisplayDescription, Status = entry.Status,
+                definition.ApprovedRows.Add(new SavedLegendRow { Manual = entry.IsManual || entry.IsBlank, Description = entry.DisplayDescription, Status = entry.Status,
                         CustomStatusName = entry.CustomStatusName, OrderKey = LegendOrder.Key(entry), Sources = entry.Sources.ToList(),
                         ExclusionKeys = entry.ExclusionKeys.ToList(), Appearance = LegendUpdatePlan.Appearance(entry) });
-            if (BuildManagedLegend(doc.Database, tr, registry, definition, out _, out var note) != UpdateResult.Updated)
+            if (BuildManagedLegend(doc.Database, tr, registry, definition, out _, out var note, refresh: true) != UpdateResult.Updated)
                 throw new InvalidOperationException("De legenda kon niet worden bijgewerkt.");
             LegendStore.Save(doc.Database, tr, registry); tr.Commit(); PurgePending(doc.Database); doc.Editor.Regen();
             doc.Editor.WriteMessage("\nSamenstelling opgeslagen. " + note);

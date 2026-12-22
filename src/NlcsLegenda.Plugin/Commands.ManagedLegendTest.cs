@@ -34,7 +34,7 @@ public partial class Commands
             var approved = definition.ApprovedRows.Select(r => r.Id).ToHashSet();
             Line("N-WE-GR-HAAG-G", 2, 10);
             ((Entity)tr.GetObject(a, OpenMode.ForWrite)).Color = Color.FromColorIndex(ColorMethod.ByAci, 5);
-            BuildManagedLegend(db, tr, registry, definition, out var updated, out var note);
+            BuildManagedLegend(db, tr, registry, definition, out var updated, out var note, refresh: true);
             if (updated != 2 || !note.Contains("voorstel") || !approved.SetEquals(definition.Rows.Select(r => r.Id)))
                 throw new InvalidOperationException("Vaste samenstelling of regelidentiteit verloren.");
             var blue = definition.Rows.Single(r => r.Sources.Any(s => s.SourceHandle == a.NonForwardedHandle.ToString()));
@@ -42,10 +42,10 @@ public partial class Commands
                 throw new InvalidOperationException("Bronkleur niet gevolgd.");
             var bLayer = (LayerTableRecord)tr.GetObject(((Entity)tr.GetObject(b, OpenMode.ForRead)).LayerId, OpenMode.ForWrite);
             bLayer.IsPlottable = false;
-            BuildManagedLegend(db, tr, registry, definition, out updated, out _);
+            BuildManagedLegend(db, tr, registry, definition, out updated, out _, refresh: true);
             if (updated != 1) throw new InvalidOperationException("Niet-plottende regel is teruggekomen.");
             bLayer.IsPlottable = true;
-            BuildManagedLegend(db, tr, registry, definition, out updated, out _);
+            BuildManagedLegend(db, tr, registry, definition, out updated, out _, refresh: true);
             if (updated != 2) throw new InvalidOperationException("Goedgekeurde regel niet hervat na inschakelen.");
             var layouts = (DBDictionary)tr.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
             var layout = layouts.Cast<System.Collections.DictionaryEntry>().Select(p => (Layout)tr.GetObject((ObjectId)p.Value!, OpenMode.ForRead)).First(l => !l.ModelType);
@@ -55,12 +55,12 @@ public partial class Commands
             LegendManagement.TryGetGroupExtents(db, tr, definition.GroupName, out var paperBounds);
             double expectedWidth = (before.MaxPoint.X - before.MinPoint.X) * 2;
             if (Math.Abs(paperBounds.MaxPoint.X - paperBounds.MinPoint.X - expectedWidth) > 1e-6) throw new InvalidOperationException("Papiermaat gewijzigd bij verplaatsen.");
-            BuildManagedLegend(db, tr, registry, definition, out updated, out _);
+            BuildManagedLegend(db, tr, registry, definition, out updated, out _, refresh: true);
             LegendManagement.TryGetGroupExtents(db, tr, definition.GroupName, out paperBounds);
             if (Math.Abs(paperBounds.MaxPoint.X - paperBounds.MinPoint.X - expectedWidth) > 1e-5 || updated != 2)
                 throw new InvalidOperationException("Papiermaat of samenstelling gewijzigd bij bijwerken.");
             MoveLegend(db, tr, definition, model.ObjectId, new(1000, 1000, 0));
-            BuildManagedLegend(db, tr, registry, definition, out updated, out _);
+            BuildManagedLegend(db, tr, registry, definition, out updated, out _, refresh: true);
             LegendManagement.TryGetGroupExtents(db, tr, definition.GroupName, out var back);
             if (Math.Abs(back.MaxPoint.X - back.MinPoint.X - expectedWidth / 2) > 1e-5) throw new InvalidOperationException("Terugkeer naar modelruimte verandert papiermaat.");
             var manualLegend = new LegendDefinition { Name = "Alleen eigen regels", Scope = LegendScope.Selection, GroupName = LegendRegistry.NewGroupName(),

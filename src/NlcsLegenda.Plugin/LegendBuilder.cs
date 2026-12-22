@@ -52,7 +52,7 @@ public static class LegendBuilder
         double colWidth = s.ToModel(s.ColumnWidthMm);
 
         // werkelijke symboolhoogte reserveren vóór de indeling
-        using var imports = new SymbolImportSession(db, tr);
+        using var imports = new SymbolImportSession(db, tr) { Files = s.SourceFiles };
         var symbols = new Dictionary<LegendEntry, PreparedSymbol>();
         var savedExamples = ExampleLibrary.ReadCatalog(db, tr).ToDictionary(e => e.BlockName, StringComparer.Ordinal);
         var exampleChoices = LegendOrder.AlignChoices(s.ExampleOverrides, analysis.Entries);
@@ -125,7 +125,7 @@ public static class LegendBuilder
                 if (!entry.IsManual && analysis.LayerStyles.TryGetValue(layer, out var display))
                     renderLayer = EnsureStyledLayer(tr, db, imports, layer, display);
                 else renderLayer = ResolveManualLayer(tr, db, imports, layer);
-                var sample = entry.IsManual ? null : analysis.SymbolSamples.GetValueOrDefault(layer);
+                var sample = entry.IsManual ? imports.ManualSymbol(layer, name) : analysis.SymbolSamples.GetValueOrDefault(layer);
                 if (!TryInsertSymbol(btr, tr, db, imports, name, renderLayer, sample?.LegendTransform ?? SymbolTransform.Identity,
                     sample, 0, 0, s.ModelUnitsPerPaperMm, s.IncludeInvisibleLayers, out var ids, out var reason))
                     throw new InvalidOperationException($"Symbool '{entry.Description}': {reason}");
@@ -453,6 +453,7 @@ public static class LegendBuilder
         var renderLayers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var lyr in entry.LayersByType.Values.Distinct(StringComparer.OrdinalIgnoreCase))
         {
+            if (prepared?.IsExample == true) break;
             if (!entry.IsManual && analysis.LayerStyles.TryGetValue(lyr, out var style))
                 renderLayers[lyr] = EnsureStyledLayer(tr, db, imports, lyr, style);
             else
@@ -638,7 +639,7 @@ public static class LegendBuilder
         try
         {
             var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
-            if (sample?.IsPrimitive != true && !bt.Has(blockName))
+            if (sample?.File is null && sample?.IsPrimitive != true && !bt.Has(blockName))
             {
                 failureReason = $"Symboolblok '{blockName}' ontbreekt in de hostdatabase.";
                 return false;
@@ -649,14 +650,15 @@ public static class LegendBuilder
             bool probeOk;
             if (sample is { IsPrimitive: true })
             {
-                var primitive = imports.ImportPrimitive(sample.ReferenceId, btr.ObjectId, sample.SourceXref);
+                var primitive = sample.File is { } file ? imports.ImportFileEntity(file, btr.ObjectId)
+                    : imports.ImportPrimitive(sample.ReferenceId, btr.ObjectId, sample.SourceXref);
                 primitive.XData = null;
                 if (sample.InsertionStyle is { } style) ApplyEntityStyle(primitive, style, imports);
                 primitives.Add(primitive.ObjectId); created.Add(primitive.ObjectId); probeOk = true;
             }
             else
             {
-                var defId = imports.Import(bt[blockName], sample?.SourceXref);
+                var defId = sample?.File is null ? imports.Import(bt[blockName], sample?.SourceXref) : ObjectId.Null;
                 // annotatieve vergroting voorkomen door het symbool te ontleden
                 primitives = ExplodeToPrimitives(btr, tr, db, imports, layer, defId, created, includeInvisible, sample, out probeOk);
             }
@@ -822,10 +824,96 @@ public static class LegendBuilder
         private readonly Dictionary<(ObjectId, string, ObjectId), ObjectId> _definitions = new();
         private readonly List<ObjectId> _importedBlocks = new();
 
+        private readonly Dictionary<string, SymbolSnapshot> _files = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Database> _lineSources = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, ObjectId> _lineTypes = new();
+
+        internal IReadOnlyList<string> Files { get; init; } = Array.Empty<string>();
+
+        private Database? ManualSource(string layer)
+        {
+            string name = LayerNaming.SourceName(layer);
+            if (name.Length == 0 || Files.Count == 0) return null;
+            var path = Files.FirstOrDefault(p => Path.GetFileNameWithoutExtension(p).Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (path is null) throw new InvalidOperationException($"Kies de bron van de eigen laag '{layer}' opnieuw.");
+            if (!_lineSources.TryGetValue(path, out var source))
+                _lineSources.Add(path, source = _resources.Own(SourceFile.Open(path)));
+            return source;
+        }
+
+        internal LayerDisplayStyle? ManualStyle(string name)
+        {
+            if (ManualSource(name) is not { } source) return null;
+            using var read = source.TransactionManager.StartTransaction();
+            var layers = (LayerTable)read.GetObject(source.LayerTableId, OpenMode.ForRead);
+            string local = LayerNaming.LocalName(name);
+            if (!layers.Has(local)) throw new InvalidOperationException($"De eigen bronlaag '{name}' ontbreekt.");
+            var layer = (LayerTableRecord)read.GetObject(layers[local], OpenMode.ForRead);
+            var style = SourceViewport.LayerStyle(layer, read);
+            style.FileLinetype = SourceFile.From(layer.LinetypeObjectId);
+            return style;
+        }
+
+        internal SymbolSample? ManualSymbol(string layer, string block)
+        {
+            if (ManualSource(layer) is not { } source) return null;
+            using var read = source.TransactionManager.StartTransaction();
+            var parents = new List<BlockReference>();
+            string localLayer = LayerNaming.LocalName(layer), localBlock = LayerNaming.LocalName(block);
+            var symbol = Commands.ExampleEntities(source, read, includeXrefs: false, parents)
+                .OfType<BlockReference>()
+                .FirstOrDefault(br => br.Layer.Equals(localLayer, StringComparison.OrdinalIgnoreCase)
+                    && !((BlockTableRecord)read.GetObject(br.BlockTableRecord, OpenMode.ForRead)).IsFromExternalReference
+                    && DrawingAnalyzer.BlockName(br, read).Equals(localBlock, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"Symbool '{block}' ontbreekt op laag '{layer}'.");
+
+            LayerDisplayStyle? parent = null, parentLayer = null;
+            foreach (var reference in parents)
+            {
+                parentLayer = DrawingAnalyzer.EntityLayerStyle(reference, read, parentLayer);
+                parent = DrawingAnalyzer.EntityStyle(reference, read, parent, parentLayer);
+            }
+            var layerStyle = DrawingAnalyzer.EntityLayerStyle(symbol, read, parentLayer);
+            var style = DrawingAnalyzer.EntityStyle(symbol, read, parent, layerStyle);
+            style.RememberLinetype(source, read);
+            layerStyle.RememberLinetype(source, read);
+            return new SymbolSample(block, "", SymbolTransform.Identity)
+            {
+                File = SourceFile.From(symbol.ObjectId), InsertionLayerStyle = layerStyle, InsertionStyle = style
+            };
+        }
+
+        private SymbolSnapshot FileSnapshot(SourceFile file)
+        {
+            if (!_files.TryGetValue(file.Path, out var snapshot))
+                _files.Add(file.Path, snapshot = _resources.Own(new SymbolSnapshot(file.Open(), file.Path)));
+            return snapshot;
+        }
+
+        public Entity ImportFileEntity(SourceFile file, ObjectId owner)
+        {
+            var database = FileSnapshot(file).Database;
+            var id = database.GetObjectId(false, new Handle(file.Handle), 0);
+            using var ids = new ObjectIdCollection { id };
+            using var mapping = new IdMapping();
+            database.WblockCloneObjects(ids, owner, mapping, DuplicateRecordCloning.Ignore, false);
+            TrackBlocks(mapping);
+            return (Entity)tr.GetObject(mapping[id].Value, OpenMode.ForWrite);
+        }
+
         public ObjectId ResolveLinetype(LayerDisplayStyle style)
         {
             var table = (LinetypeTable)tr.GetObject(host.LinetypeTableId, OpenMode.ForRead);
             if (style.LinetypeIdentity == "Continuous" || style.Linetype.Equals("Continuous", StringComparison.OrdinalIgnoreCase)) return table["Continuous"];
+            if (_lineTypes.TryGetValue(style.LinetypeIdentity, out var existing)) return existing;
+            if (style.FileLinetype is { } file)
+            {
+                if (!_lineSources.TryGetValue(file.Path, out var source))
+                    _lineSources.Add(file.Path, source = _resources.Own(file.Open()));
+                using var read = source.TransactionManager.StartTransaction();
+                var id = source.GetObjectId(false, new Handle(file.Handle), 0);
+                return _lineTypes[style.LinetypeIdentity] = LegendLinetypes.Resolve(host, tr, id, read);
+            }
             if (!table.Has(style.Linetype))
                 throw new InvalidOperationException($"Linetype '{style.Linetype}' ontbreekt.");
             return LegendLinetypes.Resolve(host, tr, table[style.Linetype]);
@@ -833,16 +921,23 @@ public static class LegendBuilder
 
         public Hatch CopyHatch(HatchSample sample, ObjectId owner)
         {
+            if (sample.File is { } file)
+                return CopyPattern(FileSnapshot(file), new Handle(file.Handle), owner);
             var original = sample.SourceId.OriginalDatabase;
             if (original == host) return (Hatch)((Hatch)tr.GetObject(sample.SourceId, OpenMode.ForRead)).Clone();
             string prefix = string.IsNullOrEmpty(sample.SourceXref) ? string.Empty : sample.SourceXref + "|";
             var key = (original, prefix, ViewIdentity);
             if (!_sources.TryGetValue(key, out var snapshot))
-                _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(original, prefix + ViewIdentity)));
+                _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(OpenXrefSnapshot(original), prefix + ViewIdentity)));
+            return CopyPattern(snapshot, sample.SourceId.NonForwardedHandle, owner);
+        }
+
+        private Hatch CopyPattern(SymbolSnapshot snapshot, Handle handle, ObjectId owner)
+        {
             ObjectId copyId;
             using (var sourceTr = snapshot.Database.TransactionManager.StartTransaction())
             {
-                var sourceId = snapshot.Database.GetObjectId(false, sample.SourceId.NonForwardedHandle, 0);
+                var sourceId = snapshot.Database.GetObjectId(false, handle, 0);
                 using var copy = (Hatch)((Hatch)sourceTr.GetObject(sourceId, OpenMode.ForRead)).Clone();
                 copy.XData = null;
                 var model = (BlockTableRecord)sourceTr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(snapshot.Database), OpenMode.ForWrite);
@@ -884,7 +979,7 @@ public static class LegendBuilder
             string prefix = sourceXref.Length > 0 ? sourceXref + "|" : "";
             var key = (sourceId.OriginalDatabase, prefix, ViewIdentity);
             if (!_sources.TryGetValue(key, out var snapshot))
-                _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(sourceId.OriginalDatabase, prefix + ViewIdentity)));
+                _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(OpenXrefSnapshot(sourceId.OriginalDatabase), prefix + ViewIdentity)));
             ObjectId copy;
             using (var sourceTr = snapshot.Database.TransactionManager.StartTransaction())
             {
@@ -907,7 +1002,7 @@ public static class LegendBuilder
                 string prefix = string.IsNullOrEmpty(sourceXref) ? string.Empty : sourceXref + "|";
                 var key = (sourceId.OriginalDatabase, prefix, ViewIdentity);
                 if (!_sources.TryGetValue(key, out var snapshot))
-                    _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(sourceId.OriginalDatabase, prefix + ViewIdentity)));
+                    _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(OpenXrefSnapshot(sourceId.OriginalDatabase), prefix + ViewIdentity)));
                 sourceId = snapshot.Database.GetObjectId(false, sourceId.NonForwardedHandle, 0);
                 ids.Clear(); ids.Add(sourceId);
                 snapshot.Database.WblockCloneObjects(ids, owner, mapping, DuplicateRecordCloning.Ignore, false);
@@ -935,6 +1030,11 @@ public static class LegendBuilder
             }
             TrackBlocks(mapping);
             var copy = (BlockReference)tr.GetObject(mapping[sourceId].Value, OpenMode.ForWrite);
+            return ResetTransform(copy);
+        }
+
+        public BlockReference ResetTransform(BlockReference copy)
+        {
             var inverse = copy.BlockTransform.Inverse();
             foreach (ObjectId id in copy.AttributeCollection)
                 TransformPlanarSymbol((AttributeReference)tr.GetObject(id, OpenMode.ForWrite), inverse);
@@ -953,7 +1053,7 @@ public static class LegendBuilder
             if (_definitions.TryGetValue((definitionId, xrefPrefix, ViewIdentity), out var cached)) return cached;
             var key = (original, xrefPrefix, ViewIdentity);
             if (!_sources.TryGetValue(key, out var snapshot))
-                _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(original, xrefPrefix + ViewIdentity)));
+                _sources.Add(key, snapshot = _resources.Own(new SymbolSnapshot(OpenXrefSnapshot(original), xrefPrefix + ViewIdentity)));
             // anonieme xref-blokken krijgen in de host een andere naam
             var sourceId = snapshot.Database.GetObjectId(false, definitionId.NonForwardedHandle, 0);
             using var ids = new ObjectIdCollection { sourceId };
@@ -1009,7 +1109,7 @@ public static class LegendBuilder
 
         public SymbolSnapshot(Database loaded, string xrefPrefix)
         {
-            Database = OpenXrefSnapshot(loaded);
+            Database = loaded;
             try
             {
                 using var transaction = Database.TransactionManager.StartTransaction();
@@ -1022,7 +1122,7 @@ public static class LegendBuilder
                     foreach (ObjectId id in (SymbolTable)transaction.GetObject(tableId, OpenMode.ForRead))
                     {
                         var record = (SymbolTableRecord)transaction.GetObject(id, OpenMode.ForRead);
-                        if (record is BlockTableRecord { IsLayout: true }) continue;
+                        if (record.IsDependent || record is BlockTableRecord { IsLayout: true } or BlockTableRecord { IsFromExternalReference: true }) continue;
                         if (record is LayerTableRecord layer)
                         {
                             layer.UpgradeOpen();
@@ -1060,7 +1160,9 @@ public static class LegendBuilder
     {
         var result = new List<ObjectId>();
         ok = false;
-        using var probe = sample is not null && !sample.ReferenceId.IsNull
+        using var probe = sample?.File is { } file
+            ? imports.ResetTransform((BlockReference)imports.ImportFileEntity(file, btr.ObjectId))
+            : sample is not null && !sample.ReferenceId.IsNull
             ? imports.ImportReference(sample.ReferenceId, btr.ObjectId, sample.SourceXref)
             : new BlockReference(Point3d.Origin, defId);
         SetLegendDefaults(probe, db);
@@ -1120,7 +1222,7 @@ public static class LegendBuilder
                 var ordered = sourceIds.Length == pieces.Count && sourceOrder.Length == sourceIds.Length
                     ? sourceOrder.Select(sourceId => pieces[indexes[sourceId]]) : pieces.Cast<DBObject>();
                 var children = new List<(ObjectId Id, LayerDisplayStyle Layer)>();
-                bool hasAttributeValues = reference.ObjectId != probe.ObjectId || sample is not null && !sample.ReferenceId.IsNull;
+                bool hasAttributeValues = reference.ObjectId != probe.ObjectId || sample?.File is not null || sample is not null && !sample.ReferenceId.IsNull;
                 foreach (var piece in ordered.OfType<Entity>().Where(piece =>
                     !(piece is AttributeDefinition { Constant: false } && hasAttributeValues)
                     && !(piece is AttributeDefinition number && sample?.OmitManholeNumber == true && SymbolDescription.IsNumberAttribute(number.Tag))
@@ -1141,7 +1243,12 @@ public static class LegendBuilder
                     AppendEntity(btr, piece);
                     created.Add(piece.ObjectId);
                     tr.AddNewlyCreatedDBObject(piece, true);
-                    if (piece is Hatch placedHatch) placedHatch.EvaluateHatch(true);
+                    if (piece is Hatch placedHatch)
+                    {
+                        placedHatch.Associative = false;
+                        placedHatch.RemoveAssociatedObjectIds();
+                        placedHatch.EvaluateHatch(true);
+                    }
                     children.Add((piece.ObjectId, pieceLayerStyle));
                 }
                 for (int i = children.Count - 1; i >= 0; i--) queue.Push(children[i]);
@@ -1407,12 +1514,12 @@ public static class LegendBuilder
         BlockTableRecord btr, Transaction tr, SymbolImportSession imports, double x, double yBottom, double w, double h,
         string layer, HatchSample? sample, double scaleFactor)
     {
-        using var hatch = sample is { IsSolid: false } && !sample.SourceId.IsNull
+        using var hatch = sample is { IsSolid: false, HasSource: true }
             ? imports.CopyHatch(sample, btr.ObjectId)
             : new Hatch();
         try
         {
-            bool embedded = sample is { IsSolid: false } && !sample.SourceId.IsNull;
+            bool embedded = sample is { IsSolid: false, HasSource: true };
             var patternName = sample?.PatternName ?? "SOLID";
             var patternType = sample?.PatternType ?? HatchPatternType.PreDefined;
             if (embedded)
@@ -1492,6 +1599,8 @@ public static class LegendBuilder
     // eigen weergavelaag bij afwijkende stijl; bronlaag behouden
     private static string ResolveManualLayer(Transaction tr, Database db, SymbolImportSession imports, string name)
     {
+        if (imports.ManualStyle(name) is { } style)
+            return EnsureStyledLayer(tr, db, imports, LayerNaming.LocalName(name), style);
         if (!name.Contains('|')) { EnsureLayer(tr, db, name, 7); return name; }
         var layers = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
         if (!layers.Has(name)) throw new InvalidOperationException($"De bronlaag '{name}' ontbreekt. Laad de xref of kies de laag opnieuw.");

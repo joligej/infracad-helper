@@ -54,6 +54,7 @@ public static class GlobalLegendSettings
     public static void Save(string directory, LegendSettings settings)
     {
         var stored = settings.Clone();
+        stored.SourceFiles.Clear();
         stored.SourceViewportHandles.Clear();
         stored.ManualEntries.RemoveAll(m => m.Link is not null);
         stored.SourceRows.Clear(); stored.FinalSourceRows.Clear();

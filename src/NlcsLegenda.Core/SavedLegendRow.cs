@@ -43,9 +43,10 @@ public static class LegendUpdatePlan
     public static IReadOnlyList<LegendChange> Compare(IReadOnlyList<SavedLegendRow> before, IReadOnlyList<LegendEntry> after)
     {
         var changes = new List<LegendChange>();
+        var index = new LegendMatches(before, after, manual: false);
         foreach (var old in before)
         {
-            var matches = after.Where(e => Matches(old, e)).ToArray();
+            var matches = index.For(old).ToArray();
             if (matches.Length == 0) changes.Add(new("Verdwenen", old.Description, "Bron ontbreekt, is uitgeschakeld of bewust uitgesloten."));
             else if (matches.Length > 1) changes.Add(new("Gesplitst", old.Description, string.Join("; ", matches.Select(Describe))));
             else if (matches[0].Retained) changes.Add(new("Bewaard", old.Description, matches[0].SourceNotice));
@@ -53,7 +54,7 @@ public static class LegendUpdatePlan
         }
         foreach (var entry in after)
         {
-            var matches = before.Where(o => Matches(o, entry)).ToArray();
+            var matches = index.For(entry).ToArray();
             if (matches.Length == 0) changes.Add(new("Toegevoegd", entry.DisplayDescription, Describe(entry)));
             else if (matches.Length > 1) changes.Add(new("Samengevoegd", entry.DisplayDescription, string.Join("; ", matches.Select(o => o.Description))));
             if (entry.SourceNotice.Length > 0 && !entry.Retained) changes.Add(new("Controleren", entry.DisplayDescription, entry.SourceNotice));
@@ -62,10 +63,6 @@ public static class LegendUpdatePlan
         }
         return changes;
     }
-
-    private static bool Matches(SavedLegendRow previous, LegendEntry current) =>
-        (current.Retained && current.Element == "BEWAARD_" + previous.Id)
-        || LegendContinuity.Related(previous.Sources, current.Sources) || previous.OrderKey == LegendOrder.Key(current);
 
     public static string Appearance(LegendEntry entry) => entry.SampleIdentity.Length > 0 ? entry.SampleIdentity : entry.RenderIdentity;
 

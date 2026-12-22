@@ -29,7 +29,7 @@ public sealed class RowChoiceIndex
         return keys;
     }
 
-    public RowChoice[] Find(IEnumerable<LegendSource> sources) => sources.SelectMany(source =>
+    public RowChoice[] Find(IEnumerable<LegendSource> sources) => _items.Count == 0 ? Array.Empty<RowChoice>() : sources.SelectMany(source =>
             Enum.GetValues<ChoiceScope>().SelectMany(scope => Keys(source, scope, lookup: true)))
         .Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(key => _items.GetValueOrDefault(key) ?? new())
         .Distinct().OrderBy(p => p.Choice.Scope == ChoiceScope.Layer ? 0 : p.Choice.Scope == ChoiceScope.ObjectKind ? 1 : 2)

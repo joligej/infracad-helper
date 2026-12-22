@@ -4,6 +4,10 @@ namespace NlcsLegenda.Plugin;
 
 public sealed record SymbolSample(string BlockName, string DefinitionIdentity, SymbolTransform Transform)
 {
+    [System.Text.Json.Serialization.JsonInclude]
+    internal SourceFile? File { get; init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    internal IReadOnlyList<NlcsLegenda.Core.ExampleDisplay>? FileDisplay { get; init; }
     public Autodesk.AutoCAD.DatabaseServices.ObjectId ReferenceId { get; init; }
 
     public SymbolTransform? OriginalOrientation { get; init; }

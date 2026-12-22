@@ -54,7 +54,7 @@ public partial class Commands
 
     private static LegendDefinition PlaceLegendAtPoint(
         Transaction tr, Database db, LegendRegistry registry, LegendSettings settings,
-        ObjectId[]? selection, ObjectId blockRecordId, BlockReference preview, Point3d point)
+        ObjectId[]? selection, ObjectId blockRecordId, BlockReference preview, Point3d point, bool save = true)
     {
         RequireHostObjectId(db, blockRecordId, "legend block");
         RequireHostObjectId(db, preview.ObjectId, "preview reference");
@@ -77,7 +77,7 @@ public partial class Commands
             RequireHostObjectId(db, member, "placed legend entity");
 
         registry.Add(def);
-        LegendStore.Save(db, tr, registry);
+        if (save) LegendStore.Save(db, tr, registry);
         return def;
     }
 
@@ -113,35 +113,6 @@ public partial class Commands
                 !btr.IsErased && btr.GetBlockReferenceIds(true, false).Count == 0)
             {
                 btr.Erase();
-            }
-            tr.Commit();
-        }
-        catch (Autodesk.AutoCAD.Runtime.Exception ex)
-        {
-            Autodesk.AutoCAD.ApplicationServices.Core.Application.DocumentManager.MdiActiveDocument?.Editor
-                .WriteMessage($"\nTijdelijke legendablokken konden niet volledig worden opgeruimd: {ex.Message}");
-        }
-    }
-
-    private static void PurgeOrphanLegendBlocks(Database db)
-    {
-        try
-        {
-            using var tr = db.TransactionManager.StartTransaction();
-            var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
-            // geneste definities pas na het buitenblok opruimen
-            while (true)
-            {
-                var orphans = new List<ObjectId>();
-                foreach (ObjectId id in bt)
-                {
-                    if (id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not BlockTableRecord btr) continue;
-                    if (btr.Name.StartsWith("NLCS_LEGENDA_", StringComparison.OrdinalIgnoreCase)
-                        && btr.GetBlockReferenceIds(true, false).Count == 0)
-                        orphans.Add(id);
-                }
-                if (orphans.Count == 0) break;
-                foreach (var id in orphans) ((BlockTableRecord)tr.GetObject(id, OpenMode.ForWrite)).Erase();
             }
             tr.Commit();
         }

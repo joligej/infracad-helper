@@ -65,6 +65,47 @@ public class ManagedLegendTests
     }
 
     [Fact]
+    public void RefreshKeepsApprovedTextAndOrderWhenOwnExamplesShareASource()
+    {
+        var old = Saved(Entry("A"));
+        old.Description = "Bestaande leiding";
+        var second = Saved(Entry("B", "blauw"));
+        var legend = new LegendDefinition { Rows = { second, old } };
+        LegendComposition.Lock(legend);
+        var own = new ManualEntry { Id = old.Id, Layer = "0", Status = old.Status,
+            LinkedSources = old.Sources, Description = "GWA" }.ToLegendEntry();
+        var proposal = new ManualEntry { Id = "ander", Layer = "0", Status = old.Status,
+            LinkedSources = old.Sources, Description = "Extra" }.ToLegendEntry();
+        var changed = Entry("B", "geel");
+        var result = LegendComposition.Apply(legend, new[] { own, proposal, changed }, refresh: true);
+        Assert.Equal(new[] { changed, own }, result.Entries);
+        Assert.Equal("Bestaande leiding", own.DisplayDescription);
+        Assert.Equal(old.Id, own.ApprovedRowId);
+        Assert.Same(proposal, Assert.Single(result.Proposals));
+        Assert.Equal("geel", changed.RenderIdentity);
+    }
+
+    [Fact]
+    public void FixedSampleAndCustomHeadingSurviveARefresh()
+    {
+        var old = Saved(Entry("A"));
+        old.CustomStatusName = "Riolering bestaand";
+        old.ExampleMode = ExampleMode.Fixed;
+        var legend = new LegendDefinition { Rows = { old } };
+        LegendComposition.Lock(legend);
+        var result = LegendComposition.Apply(legend, new[] { Entry("A", "groen") }, refresh: true);
+        var row = Assert.Single(result.Entries);
+        Assert.Equal(old.SampleBlock, row.SampleBlock);
+        Assert.Equal(old.CustomStatusName, row.CustomStatusName);
+        Assert.True(LegendComposition.CanKeepDrawing(legend, result.Entries));
+        legend.Settings.IncludeQuantities = true;
+        Assert.False(LegendComposition.CanKeepDrawing(legend, result.Entries));
+        legend.Settings.IncludeQuantities = false;
+        old.ExampleMode = ExampleMode.FollowSource;
+        Assert.False(LegendComposition.CanKeepDrawing(legend, result.Entries));
+    }
+
+    [Fact]
     public void SwappedStyleCombinationsAreReported()
     {
         var a = new[] { new ExampleDisplay("rood", "streep", 25, 0), new ExampleDisplay("blauw", "continu", 25, 0) };

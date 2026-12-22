@@ -22,7 +22,9 @@ public static class LegendPresets
             throw new ArgumentException("Profielnaam mag niet leeg zijn.", nameof(name));
         Directory.CreateDirectory(dir);
         var path = PathFor(dir, name);
-        settings.Save(path);
+        var profile = settings.Clone();
+        profile.SourceFiles.Clear();
+        profile.Save(path);
         return path;
     }
 

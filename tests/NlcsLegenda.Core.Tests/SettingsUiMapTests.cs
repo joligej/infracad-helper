@@ -21,6 +21,7 @@ public class SettingsUiMapTests
         [nameof(LegendSettings.ShowProviderNames)] = new("Teksten", Binding.CheckBox),
         [nameof(LegendSettings.ReadableProviderNames)] = new("Teksten", Binding.CheckBox),
         [nameof(LegendSettings.OutlineLightSamples)] = new("Opmaak", Binding.CheckBox),
+        [nameof(LegendSettings.SourceFiles)] = new("DWG-bestanden > Bronbestanden", Binding.Subdialog),
         [nameof(LegendSettings.SourceViewportHandles)] = new("Bronnen en inhoud > Kaartvensters kiezen", Binding.Subdialog),
         [nameof(LegendSettings.UseViewportAppearance)] = new("Bronnen en inhoud", Binding.CheckBox),
         [nameof(LegendSettings.RowChoices)] = new("Overzicht > Regel aanpassen", Binding.Subdialog),

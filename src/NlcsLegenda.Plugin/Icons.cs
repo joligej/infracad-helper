@@ -108,6 +108,12 @@ internal static class RibbonIcons
                 g.DrawLine(pen, 8 * s, 25 * s, 24 * s, 25 * s);
                 break;
 
+            case "NLCSLEGENDAGEWIJZIGD":
+                g.DrawEllipse(pen, 8 * s, 8 * s, 16 * s, 16 * s);
+                g.DrawLine(pen, 16 * s, 11 * s, 16 * s, 16 * s);
+                g.DrawLine(pen, 16 * s, 16 * s, 20 * s, 18 * s);
+                break;
+
             case "NLCSLEGENDAUPDATE":
                 g.DrawArc(pen, 9 * s, 9 * s, 14 * s, 14 * s, 30, 265);
                 FillTriangle(g, fill, s, 22.5f, 7.5f, 25.5f, 12.5f, 19.5f, 12.5f);
@@ -126,6 +132,12 @@ internal static class RibbonIcons
                     g.FillEllipse(fill, (8 * s) - 1.4f * s, (y * s) - 1.4f * s, 2.8f * s, 2.8f * s);
                     g.DrawLine(pen, 12.5f * s, y * s, 24 * s, y * s);
                 }
+                break;
+
+            case "NLCSLEGENDAPUBLICEREN":
+                g.DrawRectangle(pen, 8 * s, 8 * s, 12 * s, 16 * s);
+                g.DrawLine(pen, 12 * s, 16 * s, 22 * s, 16 * s);
+                FillTriangle(g, fill, s, 26, 16, 21, 12, 21, 20);
                 break;
 
             case "NLCSLEGENDAEXPORT":
@@ -167,6 +179,13 @@ internal static class RibbonIcons
                 g.DrawLine(pen, 16 * s, 19 * s, 24 * s, 19 * s);
                 break;
 
+            case "NLCSLEGENDAOPSLAG":
+                g.DrawEllipse(pen, 9 * s, 8 * s, 14 * s, 5 * s);
+                g.DrawLine(pen, 9 * s, 11 * s, 9 * s, 21 * s);
+                g.DrawLine(pen, 23 * s, 11 * s, 23 * s, 21 * s);
+                foreach (int top in new[] { 13, 18 }) g.DrawArc(pen, 9 * s, top * s, 14 * s, 6 * s, 0, 180);
+                break;
+
             case "NLCSLEGENDABEHEER":
                 g.DrawRectangle(pen, 7 * s, 9 * s, 5 * s, 4 * s);
                 g.DrawLine(pen, 14 * s, 11 * s, 25 * s, 11 * s);
@@ -194,6 +213,12 @@ internal static class RibbonIcons
                 g.FillRectangle(fill, 5.5f * s, 8.5f * s, 2.2f * s, 2.2f * s);
                 g.FillRectangle(fill, 5.5f * s, 14.5f * s, 2.2f * s, 2.2f * s);
                 g.FillRectangle(fill, 5.5f * s, 20.5f * s, 2.2f * s, 2.2f * s);
+                break;
+
+            case "NLCSLEGENDABRONBESTANDEN":
+                g.DrawRectangle(pen, 8 * s, 11 * s, 16 * s, 11 * s);
+                g.FillRectangle(fill, 8 * s, 8 * s, 7 * s, 4 * s);
+                g.DrawLine(pen, 12 * s, 16 * s, 19 * s, 16 * s);
                 break;
 
             case "NLCSLEGENDAXREFS":
