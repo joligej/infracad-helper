@@ -308,10 +308,9 @@ public partial class Commands
                     changes.Add(new("Overgeslagen", def.Name, ex.Message));
                 }
             }
-            if (!HostEnvironment.IsCoreConsole && pending.Count > 0)
-            {
-                if (!ShowFileReport(pending.Count == 1 ? pending[0].Name : $"{pending.Count} legenda’s", changes, changedOnly: changedOnly)) return;
-            }
+            if (!HostEnvironment.IsCoreConsole && pending.Count > 0
+                && !ShowFileReport(pending.Count == 1 ? pending[0].Name : $"{pending.Count} legenda’s",
+                    changes, changedOnly: changedOnly)) return;
 
             // één schrijfactie, per legenda terug te draaien
             foreach (var current in pending)
