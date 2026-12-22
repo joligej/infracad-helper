@@ -9,6 +9,7 @@
 - Een oude objectselectie beperkt het overzicht en de export niet meer als je kaartvensters of losse DWG’s kiest.
 - De offline hulp heeft een kortere startpagina. Je kunt op de naam van een opdracht of een commando zoeken.
 - De updatecontrole leest ook lange tekstvelden in de installer volledig uit.
+- Windows Installer schrijft de nieuwe bestanden voordat de oude versie wordt verwijderd. Zo blijft de oude registratie beschikbaar als het schrijven mislukt.
 
 ## 1.45.1 (2026-12-22)
 

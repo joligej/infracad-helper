@@ -8,7 +8,7 @@
            Scope="perUser"
            Compressed="yes">
 
-    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+    <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="Er is al een nieuwere versie van NLCS Legenda geïnstalleerd." />
     <MediaTemplate EmbedCab="yes" />
 
