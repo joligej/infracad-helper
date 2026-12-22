@@ -25,6 +25,7 @@ $upgradeCode = [Guid]::NewGuid().ToString('B')
 $component = [Guid]::NewGuid().ToString('B')
 $helpComponent = [Guid]::NewGuid().ToString('B')
 $oldComponent = [Guid]::NewGuid().ToString('B')
+$registry = "Software\NlcsLegendaInstallerTests\$id"
 $folder = Join-Path $env:LOCALAPPDATA "NlcsLegenda/InstallerTests/$id"
 $target = Join-Path $folder 'value.dll'
 $oldPage = Join-Path $folder 'oud.html'
@@ -50,7 +51,6 @@ function Build-TestPackage([string]$name, [string]$version) {
     Set-Content -LiteralPath (Join-Path $work "$name.html") -Value "Hulp $name" -Encoding utf8
 
     $path = [Security.SecurityElement]::Escape($work)
-    $registry = "Software\NlcsLegendaInstallerTests\$id"
     $page = ''
     if ($name -eq 'old') {
         $page = @"
@@ -124,7 +124,12 @@ function Assert-TestInstallation([string]$name) {
         $expected = if ($name -eq $product) { 5 } else { -1 }
         if ($state -ne $expected) { throw "Registratie van $product na $name heeft status $state, verwacht $expected." }
     }
-    if ((Test-Path -LiteralPath $oldPage) -ne ($name -eq 'old')) {
+    $key = Get-Item -LiteralPath "HKCU:\$registry"
+    if ($key.GetValue('Installed') -ne 1 -or $key.GetValue('Help') -ne 1) {
+        throw "De testregistratie is onvolledig na $name."
+    }
+    if (($key.GetValue('Old') -eq 1) -ne ($name -eq 'old') -or
+        (Test-Path -LiteralPath $oldPage) -ne ($name -eq 'old')) {
         throw "Onjuiste oude hulppagina na $name."
     }
     foreach ($file in @($target, $helpFile)) {
@@ -162,6 +167,9 @@ finally {
                 $errors += "Opruimen van $name mislukt. Zie $log."
             }
         }
+        if (Test-Path -LiteralPath "HKCU:\$registry") {
+            $errors += "De testsleutel HKCU:\$registry is achtergebleven."
+        }
         if ((Test-Path -LiteralPath $target) -or (Test-Path -LiteralPath $helpFile) -or (Test-Path -LiteralPath $oldPage)) {
             $errors += "Er zijn proefbestanden achtergebleven in $(Split-Path -Parent $target)."
         }
@@ -170,6 +178,13 @@ finally {
     if ($errors.Count) { throw ($errors -join ' ') }
 }
 
-@{passed=$true;rollbackExit=$failure;oldRestored=$true;upgradeSucceeded=$true;isolatedProduct=$id} |
+@{
+    passed = $true
+    rollbackExit = $failure
+    oldRestored = $true
+    upgradeSucceeded = $true
+    removed = $true
+    isolatedProduct = $id
+} |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'result.json')
 Write-Output 'INSTALLER PASS: DLL, hulpbestand en registratie hersteld. Upgrade en verwijdering geslaagd.'
