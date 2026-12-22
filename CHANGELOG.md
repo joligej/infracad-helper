@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.46.0 (2026-12-22)
+
+- In het lint staan de veelgebruikte opdrachten bovenaan. Klik onder een groep op het pijltje voor de overige opdrachten.
+- Zoek in **Instellingen** met Ctrl+F. Via **Legenda's** kun je nu ook de kaartvensters kiezen.
+- **Xrefs** opent een lijst met vinkjes en een zoekveld. Gebruik **Resultaten aan** of **Resultaten uit** voor de gevonden namen. Annuleren laat je vorige keuze staan.
+- Bij **Bijwerken** verschijnt een kort bericht als er geen verschillen zijn. Je kunt dan nog steeds bijwerken.
+- Een oude objectselectie beperkt het overzicht en de export niet meer als je kaartvensters of losse DWG’s kiest.
+- De offline hulp heeft een kortere startpagina. Je kunt op de naam van een opdracht of een commando zoeken.
+- De updatecontrole leest ook lange tekstvelden in de installer volledig uit.
+- Windows Installer schrijft de nieuwe bestanden voordat de oude versie wordt verwijderd. Zo blijft de oude registratie beschikbaar als het schrijven mislukt.
+
 ## 1.45.1 (2026-12-22)
 
 - Bij grotere tekst konden invoervelden in **Instellingen** verdwijnen zodra het venster opende. De velden staan nu onder het label als ernaast te weinig ruimte is. Ook de keuzelijst voor het plaatsingspunt en de maten van de schaalbalk blijven leesbaar.

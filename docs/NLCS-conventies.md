@@ -1,10 +1,11 @@
-# NLCS-laagnaamconventie (InfraCAD)
+# Opbouw van NLCS-laagnamen
 
-Deze plugin herkent NLCS-lagen die door InfraCAD zijn aangemaakt aan hun
-laagnaamopbouw:
+Voor [het hernoemen van een laag](handleiding.md#een-laag-hernoemen) leest de
+plug-in de status, discipline en hoofdgroep uit de laagnaam.
+Een laagnaam als `B-WE-VH-KANTOPSLUITING_TROTTOIRBAND-G` volgt dit patroon.
 
 ```
-F - DD - HH - ELEMENT[_SUB...] - TYPE [-SCHAAL]
+F-DD-HH-ELEMENT[_SUB...]-TYPE[-SCHAAL]
 ```
 
 | Veld | Betekenis | Voorbeeldwaarden |
@@ -34,21 +35,26 @@ subnummer hebben, zoals `N03`. Discipline en hoofdgroep bevatten letters en cijf
 Een optionele schaal moet een positief geheel getal zijn. De laagnaameditor
 controleert daarnaast de formele status- en elementcodes en hun combinaties.
 
-## Legenda-groepering
+## Wanneer krijg je aparte regels?
 
-- Eén legenda-regel per **uniek** `(F, DD, HH, ELEMENT)`; het `TYPE`-suffix en de
-  schaal worden samengevoegd als de zichtbare weergave gelijk is. Verschillende
-  kleuren, arceringen of symbolen krijgen afzonderlijke regels. Zo horen `...-G` (lijn) en `...-A` (arcering) van
-  hetzelfde element bij één swatch.
-- Sortering op status: **Bestaand -> Nieuw -> Vervallen -> Tijdelijk -> Revisie**,
-  daarbinnen op hoofdgroep en element.
-- Lagen met status `X` en hoofdgroep `AL` (tekenblad/kader) worden standaard
-  uitgesloten van de legenda (configureerbaar).
+Een lijn (`-G`) en een arcering (`-A`) van hetzelfde element krijgen elk een
+eigen regel. Ook een vlakcontour, vlakvulling en symbool blijven aparte typen.
+Twee kleuren van dezelfde fietsverharding blijven dus ook apart zichtbaar.
+
+Gebruik [Samenvoegen](handleiding.md#regels-samenvoegen) om binnen een type
+bijvoorbeeld diameters of verschillen in symboolgrootte te negeren. De
+[handmatige keuze](handleiding.md#zelf-regels-samenvoegen) bepaalt welk
+voorbeeld je toont als je bewust verschillende kleuren of vormen combineert.
+
+De standaardvolgorde is Bestaand, Nieuw, Vervallen, Tijdelijk en Revisie.
+Stel je [eigen volgorde](handleiding.md#overzicht-en-eigen-volgorde) in
+via **Overzicht**. Tekenblad- en kaderlagen (`X-XX-AL`) vallen standaard
+buiten de legenda.
 
 ## Schaal en maatvoering
 
-Model space staat in **meters** (1 tekeneenheid = 1 m). De legenda-maatvoering
-wordt gedefinieerd in **papier-millimeters** en omgerekend naar modeleenheden:
+De plug-in gaat uit van meters in modelruimte en millimeters op papier.
+Bij een schaal van 1:500 geeft 2,5 mm tekst op papier dus 1,25 m in het model.
 
 ```
 model_eenheid = papier_mm * schaal / 1000

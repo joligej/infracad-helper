@@ -1,9 +1,8 @@
 using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Text;
+using Msi = NlcsLegenda.Update.WindowsInstaller;
 
 namespace NlcsLegenda.Update;
 
@@ -15,8 +14,7 @@ public static class WindowsPackage
 
     public static void VerifySignature(string path)
     {
-        // ook de bestandsinhoud controleren; alleen een certificaat uitlezen is onvoldoende
-        var status = MsiGetFileSignatureInformationW(path, 1, out var context, IntPtr.Zero, IntPtr.Zero);
+        var status = Msi.GetSignature(path, Msi.InvalidHashIsFatal, out var context, IntPtr.Zero, IntPtr.Zero);
         try
         {
             if (status != 0 || context == IntPtr.Zero) throw new CryptographicException($"De bestandshandtekening is niet geldig (0x{status:X8}).");
@@ -29,32 +27,32 @@ public static class WindowsPackage
             if (!certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(e => e.EnhancedKeyUsages.Cast<Oid>().Any(o => o.Value == "1.3.6.1.5.5.7.3.3")))
                 throw new CryptographicException("Het certificaat is niet bestemd voor softwareondertekening.");
         }
-        finally { if (context != IntPtr.Zero) CertFreeCertificateContext(context); }
+        finally { if (context != IntPtr.Zero) Msi.FreeCertificate(context); }
     }
 
     public static Dictionary<string, string> ReadProperties(string path)
     {
-        Check(MsiOpenDatabaseW(path, IntPtr.Zero, out var database));
+        Check(Msi.OpenDatabase(path, IntPtr.Zero, out var database));
         try
         {
-            Check(MsiDatabaseOpenViewW(database, "SELECT `Property`, `Value` FROM `Property`", out var view));
+            Check(Msi.OpenView(database, "SELECT `Property`, `Value` FROM `Property`", out var view));
             try
             {
-                Check(MsiViewExecute(view, 0));
+                Check(Msi.Execute(view, 0));
                 var result = new Dictionary<string, string>(StringComparer.Ordinal);
                 while (true)
                 {
-                    var status = MsiViewFetch(view, out var record);
-                    if (status == 259) break;
+                    var status = Msi.Fetch(view, out var record);
+                    if (status == Msi.NoMoreItems) break;
                     Check(status);
                     try { result.Add(ReadString(record, 1), ReadString(record, 2)); }
-                    finally { MsiCloseHandle(record); }
+                    finally { Msi.Close(record); }
                 }
                 return result;
             }
-            finally { MsiCloseHandle(view); }
+            finally { Msi.Close(view); }
         }
-        finally { MsiCloseHandle(database); }
+        finally { Msi.Close(database); }
     }
 
     public static void VerifyInstaller(string path, ReleaseVersion expected, int? acadYear = null)
@@ -72,66 +70,44 @@ public static class WindowsPackage
     public static string? InstalledVersion()
     {
         string? installed = null;
-        var product = new StringBuilder(39);
-        var buffer = new StringBuilder(256);
+        Span<char> product = stackalloc char[39];
+        Span<char> version = stackalloc char[256];
         for (uint index = 0; ; index++)
         {
-            product.Clear();
-            var status = MsiEnumRelatedProductsW(UpgradeCode, 0, index, product);
-            if (status == 259) break;
+            var status = Msi.RelatedProduct(UpgradeCode, 0, index, product);
+            if (status == Msi.NoMoreItems) break;
             Check(status);
-            buffer.Clear(); uint size = 256;
-            // alleen de niet-verhoogde installatie van de huidige gebruiker
-            status = MsiGetProductInfoExW(product.ToString(), null, 2, "VersionString", buffer, ref size);
-            if (status is 1605 or 1608) continue;
+
+            var productCode = product[..product.IndexOf('\0')].ToString();
+            uint size = (uint)version.Length;
+            status = Msi.ProductInfo(productCode, null, Msi.CurrentUserUnmanaged, "VersionString", version, ref size);
+            if (status is Msi.UnknownProduct or Msi.UnknownProperty) continue;
             Check(status);
-            if (installed is not null) throw new InvalidDataException("Er staan meerdere NLCS Legenda-installaties geregistreerd. Gebruik de handmatige installer.");
-            installed = buffer.ToString();
+            if (installed is not null)
+                throw new InvalidDataException("Er staan meerdere NLCS Legenda-installaties geregistreerd. Gebruik de handmatige installer.");
+            installed = version[..(int)size].ToString();
         }
         return installed;
     }
 
     private static string ReadString(uint record, uint field)
     {
-        uint length = 0;
-        var status = MsiRecordGetStringW(record, field, null, ref length);
-        if (status is not (0 or 234)) Check(status);
-        var buffer = new StringBuilder(checked((int)length + 1)); length++;
-        Check(MsiRecordGetStringW(record, field, buffer, ref length));
-        return buffer.ToString();
+        Span<char> buffer = stackalloc char[256];
+        uint size = (uint)buffer.Length;
+        var status = Msi.ReadField(record, field, buffer, ref size);
+        if (status == Msi.MoreData)
+        {
+            // de gemelde lengte is exclusief de afsluitende nul
+            buffer = new char[checked((int)size + 1)];
+            size = (uint)buffer.Length;
+            status = Msi.ReadField(record, field, buffer, ref size);
+        }
+        Check(status);
+        return buffer[..(int)size].ToString();
     }
 
-    private static void Check(uint status) { if (status != 0) throw new Win32Exception((int)status); }
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern int MsiGetFileSignatureInformationW(string path, uint flags, out IntPtr certificate, IntPtr hash, IntPtr hashSize);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("crypt32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CertFreeCertificateContext(IntPtr certificate);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern uint MsiOpenDatabaseW(string path, IntPtr mode, out uint database);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern uint MsiDatabaseOpenViewW(uint database, string query, out uint view);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll")]
-    private static extern uint MsiViewExecute(uint view, uint record);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll")]
-    private static extern uint MsiViewFetch(uint view, out uint record);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern uint MsiRecordGetStringW(uint record, uint field, StringBuilder? value, ref uint size);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll")]
-    private static extern uint MsiCloseHandle(uint handle);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern uint MsiEnumRelatedProductsW(string upgradeCode, uint reserved, uint index, StringBuilder product);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern uint MsiGetProductInfoExW(string product, string? sid, uint context, string property, StringBuilder value, ref uint size);
+    private static void Check(uint status)
+    {
+        if (status != 0) throw new Win32Exception((int)status);
+    }
 }

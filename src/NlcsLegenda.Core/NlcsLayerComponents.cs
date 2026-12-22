@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace NlcsLegenda.Core;
 
-// formele nlcs 5.0, paragraaf 5.1; overige codelijsten extern
+// nlcs 5.0, paragraaf 5.1
 public sealed class NlcsLayerComponents
 {
     public static readonly string[] StatusCodes = { "N", "B", "V", "T", "X", "R" };

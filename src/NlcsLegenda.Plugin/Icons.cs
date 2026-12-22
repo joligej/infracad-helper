@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
@@ -213,6 +212,22 @@ internal static class RibbonIcons
                 g.FillRectangle(fill, 5.5f * s, 8.5f * s, 2.2f * s, 2.2f * s);
                 g.FillRectangle(fill, 5.5f * s, 14.5f * s, 2.2f * s, 2.2f * s);
                 g.FillRectangle(fill, 5.5f * s, 20.5f * s, 2.2f * s, 2.2f * s);
+                break;
+
+            case "NLCSLEGENDAUITVINKEN":
+                g.DrawRectangle(pen, 8 * s, 8 * s, 16 * s, 16 * s);
+                g.DrawLine(pen, 12 * s, 16 * s, 20 * s, 16 * s);
+                break;
+
+            case "NLCSLEGENDABRONVENSTER":
+                g.DrawRectangle(pen, 6 * s, 9 * s, 20 * s, 14 * s);
+                g.DrawLine(pen, 13 * s, 9 * s, 13 * s, 23 * s);
+                g.DrawLine(pen, 13 * s, 16 * s, 26 * s, 16 * s);
+                break;
+
+            case "NLCSLEGENDABRONCONTROLE":
+                g.DrawLine(pen, 7 * s, 16 * s, 13 * s, 22 * s);
+                g.DrawLine(pen, 13 * s, 22 * s, 25 * s, 10 * s);
                 break;
 
             case "NLCSLEGENDABRONBESTANDEN":

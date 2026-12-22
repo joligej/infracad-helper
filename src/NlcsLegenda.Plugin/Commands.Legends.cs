@@ -1,22 +1,16 @@
-using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using NlcsLegenda.Core;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
-using AcWindows = Autodesk.AutoCAD.ApplicationServices.Application;
 using Exception = System.Exception;
-using WinForms = System.Windows.Forms;
 
 namespace NlcsLegenda.Plugin;
 
 public partial class Commands
 {
-    private enum UpdateResult { Updated, NoEntries, Failed }
-
-    // wissen en opbouwen binnen dezelfde transactie
-    private static UpdateResult BuildManagedLegend(
+    private static void BuildManagedLegend(
         Database db, Transaction tr, LegendRegistry registry, LegendDefinition def,
         out int rows, out string note, bool preserveRows = true, bool refresh = false, bool batch = false)
     {
@@ -27,23 +21,15 @@ public partial class Commands
         if (!batch) LegendManagement.PruneEmpty(db, tr, registry, def.Id);
         var excluded = def.Settings.SourceFiles.Count == 0
             ? LegendManagement.CollectManagedIds(db, tr, registry) : new HashSet<ObjectId>();
-        ObjectId[]? selection = null;
-        if (def.Scope == LegendScope.Selection && def.Settings.SourceFiles.Count == 0 && def.Settings.SourceViewportHandles.Count == 0)
-        {
-            selection = LegendManagement.ResolveHandles(db, def.SourceHandles, out var missing)
-                .Where(id => !excluded.Contains(id)).ToArray();
-            if (selection.Length == 0)
-            {
-                if (def.SourceHandles.Count > 0)
-                    note = missing > 0 ? $"alle {missing} bronobjecten ontbreken" : "de gekoppelde bronselectie bevat geen bruikbare objecten";
-            }
-            if (missing > 0)
-                note = $"{missing} bronobject(en) ontbreken";
-        }
+        var selection = LegendManagement.SourceSelection(db, def, def.Settings, excluded, out var missing);
+        if (missing > 0)
+            note = missing == 1 ? "Eén bronobject ontbreekt" : $"{missing} bronobjecten ontbreken";
+        else if (selection is { Length: 0 } && def.SourceHandles.Count > 0)
+            note = "De opgeslagen selectie bevat geen bruikbare objecten";
 
         var originalSettings = refresh && def.CompositionLocked ? def.Settings.Clone() : null;
         LinkedLegendExamples.Refresh(db, tr, def);
-        // eigen tekstkopie gebruiken, niet de gewijzigde globale standaard
+        // eigen omschrijvingen per legenda
         var analysis = DrawingAnalyzer.Analyze(db, tr, def.Settings, selection, DescriptionCatalog.Default(), excluded,
             trackSuppressedContents: def.Settings.RetainMissingRows && (def.Rows.Count > 0 || def.ApprovedRows.Count > 0));
         if (def.Settings.SourceFiles.Count > 0 && analysis.SourceStamp.Length == 0)
@@ -58,13 +44,19 @@ public partial class Commands
         analysis = LegendRowSamples.Retain(analysis, def, refresh);
         var composition = LegendComposition.Apply(def, analysis.Entries, refresh);
         analysis = analysis.WithEntries(composition.Entries);
-        if (composition.Proposals.Count > 0) note = AppendNote(note, $"{composition.Proposals.Count} voorstel(len) niet toegevoegd; bekijk Samenstelling vastzetten");
+        int proposals = composition.Proposals.Count;
+        if (proposals > 0)
+        {
+            string pending = proposals == 1 ? "Eén voorstel staat nog open" : $"{proposals} voorstellen staan nog open";
+            note = AppendNote(note, $"{pending}. Kijk bij Samenstelling vastzetten");
+        }
         int kept = analysis.Entries.Count(e => e.Retained && e.MissingSource);
-        if (kept > 0) note = AppendNote(note, $"Vorig voorbeeld behouden voor {kept} regel(s) zonder actuele bron. Zie Overzicht");
+        if (kept > 0)
+            note = AppendNote(note, $"Vorig voorbeeld behouden voor {RowCount(kept)} zonder actuele bron. Zie Overzicht");
         if (analysis.Entries.Count == 0)
-            note = AppendNote(note, "geen regels opgenomen; samenstelling behouden");
-        int unknownAreas = analysis.Entries.Count(e => e.Metric.HasUnknownArea);
-        if (unknownAreas > 0) note = AppendNote(note, $"{unknownAreas} regel(s) met onbekend oppervlak (? m²); zie de bronmeldingen in Overzicht");
+            note = AppendNote(note, "De legenda is leeg. De samenstelling is bewaard");
+        if (AreaWarning(analysis) is { } warning)
+            note = AppendNote(note, warning);
 
         if (refresh && LegendRowSamples.MissingApprovedRows(def, analysis))
             throw new InvalidOperationException("Er ontbreken vastgezette regels. Controleer de bronkeuze in Overzicht. De legenda is behouden.");
@@ -76,7 +68,7 @@ public partial class Commands
             rows = def.Rows.Count;
             def.SourceStamp = analysis.SourceStamp;
             LegendTimings.Record(db, def.Id, timer.ElapsedMilliseconds, "opmaak behouden, gecontroleerd");
-            return UpdateResult.Updated;
+            return;
         }
         long analysisMs = timer.ElapsedMilliseconds;
         bool hadGeometry = LegendManagement.TryEraseGroup(db, tr, def.GroupName, out var topLeft, keepGroup: true);
@@ -111,23 +103,33 @@ public partial class Commands
         LegendBuilder.AppendEntity(ms, br);
         tr.AddNewlyCreatedDBObject(br, true);
 
-        if (LegendManagement.TryGetEntityExtents(tr, br, out var builtBounds) && builtBounds.MaxPoint.X - builtBounds.MinPoint.X > maximumWidth + 2 * drawingSettings.ToModel(def.Settings.ViewportMarginMm) + 1e-8)
-            throw new InvalidOperationException($"De bijgewerkte legenda is {(builtBounds.MaxPoint.X - builtBounds.MinPoint.X) / drawingSettings.ModelUnitsPerPaperMm:0.###} mm breed; beschikbaar is {maximumWidth / drawingSettings.ModelUnitsPerPaperMm:0.###} mm. Vergroot het venster of pas de indeling aan; er is niets gewijzigd.");
-        if ((hadGeometry || paper) && LegendManagement.TryGetEntityExtents(tr, br, out var ext))
+        if (LegendManagement.TryGetEntityExtents(tr, br, out var bounds))
         {
-            var shift = new Vector3d(topLeft.X - ext.MinPoint.X, topLeft.Y - ext.MaxPoint.Y, 0);
-            if (!shift.IsZeroLength())
-                br.Position += shift;
+            var width = bounds.MaxPoint.X - bounds.MinPoint.X;
+            if (width > maximumWidth + 2 * drawingSettings.ToModel(def.Settings.ViewportMarginMm) + 1e-8)
+            {
+                var units = drawingSettings.ModelUnitsPerPaperMm;
+                throw new InvalidOperationException(
+                    $"De legenda is {width / units:0.###} mm breed. Er is {maximumWidth / units:0.###} mm beschikbaar. " +
+                    "Vergroot het venster of pas de indeling aan. De vorige legenda is behouden.");
+            }
+
+            if (hadGeometry || paper)
+            {
+                var shift = new Vector3d(topLeft.X - bounds.MinPoint.X, topLeft.Y - bounds.MaxPoint.Y, 0);
+                if (!shift.IsZeroLength())
+                    br.Position += shift;
+            }
         }
 
         FinalizePlacement(tr, db, br, def.Settings, def.GroupName);
         if (!LegendViewport.Sync(db, tr, def))
         {
-            if (def.Settings.FitExistingWindow) throw new InvalidOperationException("De legenda past niet binnen het bestaande venster; de vorige legenda is behouden. Vergroot het venster of pas de indeling aan.");
-            note = AppendNote(note, "een gekoppeld legenda-venster is te klein; vergroot het kader of maak een automatisch venster");
+            if (def.Settings.FitExistingWindow)
+                throw new InvalidOperationException("De legenda past niet in het venster. Vergroot het venster of pas de indeling aan. De vorige legenda is behouden.");
+            note = AppendNote(note, "Een gekoppeld legendavenster is te klein. Vergroot het kader of maak een automatisch venster");
         }
         LegendTimings.Record(db, def.Id, timer.ElapsedMilliseconds - analysisMs, $"analyse {analysisMs} ms, getekend");
-        return UpdateResult.Updated;
     }
 
     private static Point3d PaperInsertPoint(Database db, Transaction tr, LegendRegistry registry,
@@ -171,8 +173,16 @@ public partial class Commands
         return ApplySettingsAndRebuild(editor, database, target.LegendId, settings, resetRows: true);
     }
 
+    private static string RowCount(int count) => count == 1 ? "1 regel" : $"{count} regels";
+
+    private static string? AreaWarning(AnalysisResult analysis)
+    {
+        int count = analysis.Entries.Count(e => e.Metric.HasUnknownArea);
+        return count == 0 ? null : $"Oppervlakte onbekend voor {RowCount(count)} (? m²). Zie de bronmeldingen in Overzicht";
+    }
+
     private static string AppendNote(string note, string extra) =>
-        string.IsNullOrEmpty(note) ? extra : $"{note}; {extra}";
+        string.IsNullOrEmpty(note) ? extra : $"{note}. {extra}";
 
     private static void PurgePending(Database db)
     {
@@ -319,8 +329,7 @@ public partial class Commands
                 {
                     var def = current.Clone();
                     using var tr = db.TransactionManager.StartTransaction();
-                    var result = BuildManagedLegend(db, tr, registry, def, out _, out var note, refresh: true, batch: true);
-                    if (result != UpdateResult.Updated) { skipped++; continue; }
+                    BuildManagedLegend(db, tr, registry, def, out _, out var note, refresh: true, batch: true);
                     if (changedOnly && def.SourceStamp != SourceFile.Stamp(def.Settings, hashes))
                         throw new InvalidOperationException("Bron gewijzigd tijdens het bijwerken. Probeer opnieuw.");
                     int index = registry.Legends.FindIndex(l => l.Id == def.Id);
@@ -411,12 +420,7 @@ public partial class Commands
     {
         var def = PickLegendFromList(ed, registry, "de instellingen aanpassen van");
         if (def is null) return;
-        string id = def.Id;
-        var working = def.Settings.Clone();
-        using var dialog = new SettingsDialog(working, $"Legenda: {def.Name}", xrefNames: CollectXrefNames(db),
-            compositionSource: current => BuildCompositionItems(db, current, id), layerChoices: BuildLayerChoices(db, working));
-        dialog.SaveChanges = () => ApplySettingsAndRebuild(ed, db, id, working);
-        AcWindows.ShowModalDialog(dialog);
+        EditTargetSettings(ed, db, MutationTarget.ForLegend(def), def.Settings.Clone());
     }
 
     private void ManagerCopySettings(Editor ed, Database db, LegendRegistry registry)
@@ -444,8 +448,8 @@ public partial class Commands
         if (def is null) return;
         if (!AskYesNo(ed, $"Instellingen van \"{def.Name}\" als globale standaard voor nieuwe legenda's gebruiken?", true))
             return;
-        var where = SaveGlobalDefaults(def.Settings);
-        ed.WriteMessage($"\nGlobale standaard bijgewerkt op basis van \"{def.Name}\" ({where}). Bestaande legenda's blijven ongewijzigd.");
+        SaveGlobalDefaults(def.Settings);
+        ed.WriteMessage($"\nGlobale standaard bijgewerkt op basis van \"{def.Name}\". Bestaande legenda's blijven ongewijzigd.");
     }
 
     private void ManagerDuplicate(Editor ed, Database db, LegendRegistry registry)
@@ -453,9 +457,8 @@ public partial class Commands
         var def = PickLegendFromList(ed, registry, "dupliceren");
         if (def is null) return;
 
-        string note = string.Empty;
-        bool ok = false;
-        string newName = string.Empty;
+        string note;
+        string newName;
         using (var tr = db.TransactionManager.StartTransaction())
         {
             var reg = LegendStore.Load(db, tr);
@@ -469,23 +472,13 @@ public partial class Commands
             copy.CreatedWithVersion = PluginVersion;
             reg.Add(copy);
             newName = copy.Name;
-            var r = BuildManagedLegend(db, tr, reg, copy, out _, out note, refresh: true);
-            if (r == UpdateResult.Updated)
-            {
-                LegendStore.Save(db, tr, reg);
-                tr.Commit();
-                ok = true;
-            }
+            BuildManagedLegend(db, tr, reg, copy, out _, out note, refresh: true);
+            LegendStore.Save(db, tr, reg);
+            tr.Commit();
         }
-        if (ok)
-        {
-            PurgePending(db);
-            ed.WriteMessage($"\nGedupliceerd naar \"{newName}\".");
-        }
-        else
-        {
-            ed.WriteMessage($"\nDupliceren leverde geen inhoud op ({note}).");
-        }
+        PurgePending(db);
+        ed.WriteMessage($"\nKopie gemaakt als {newName}.");
+        if (note.Length > 0) ed.WriteMessage("\n" + note);
     }
 
     private void ManagerEditSource(Editor ed, Database db, LegendRegistry registry)
@@ -525,7 +518,7 @@ public partial class Commands
 
         try
         {
-            UpdateResult result; string note;
+            string note;
             using (var tr = db.TransactionManager.StartTransaction())
             {
                 var reg = LegendStore.Load(db, tr);
@@ -552,17 +545,13 @@ public partial class Commands
                 }
 
                 target.SourceHandles = deduped;
-                result = BuildManagedLegend(db, tr, reg, target, out _, out note);
-                if (result == UpdateResult.Updated)
-                    LegendStore.Save(db, tr, reg);
+                BuildManagedLegend(db, tr, reg, target, out _, out note);
+                LegendStore.Save(db, tr, reg);
                 tr.Commit();
             }
             PurgePending(db);
-            ed.WriteMessage(result == UpdateResult.Updated
-                ? (note.Length > 0
-                    ? $"\nBron aangepast en legenda bijgewerkt. Let op: {note}."
-                    : "\nBron aangepast en legenda bijgewerkt.")
-                : $"\nGeen inhoud om te tekenen ({note}); bron en legenda blijven ongewijzigd.");
+            ed.WriteMessage("\nBron aangepast en legenda bijgewerkt.");
+            if (note.Length > 0) ed.WriteMessage("\n" + note);
         }
         catch (Exception ex) when (!ExceptionSafety.IsFatal(ex))
         {
@@ -574,7 +563,7 @@ public partial class Commands
     {
         try
         {
-            UpdateResult r; string note;
+            string note;
             using (var tr = db.TransactionManager.StartTransaction())
             {
                 var reg = LegendStore.Load(db, tr);
@@ -584,20 +573,11 @@ public partial class Commands
                 bool switched = !def.Settings.SourceFiles.SequenceEqual(newSettings.SourceFiles, StringComparer.OrdinalIgnoreCase);
                 def.Settings.CopyFrom(newSettings);
                 if (switched && !resetRows) SourceFile.Reconnect(db, tr, def);
-                r = BuildManagedLegend(db, tr, reg, def, out _, out note, preserveRows: !resetRows, refresh: switched && !resetRows);
-                if (r == UpdateResult.Updated)
-                    LegendStore.Save(db, tr, reg);
+                BuildManagedLegend(db, tr, reg, def, out _, out note, preserveRows: !resetRows, refresh: switched && !resetRows);
+                LegendStore.Save(db, tr, reg);
                 tr.Commit();
             }
             PurgePending(db);
-            if (r != UpdateResult.Updated)
-            {
-                string error = r == UpdateResult.NoEntries
-                    ? "Geen inhoud om te tekenen met deze instellingen" + (note.Length == 0 ? "" : $" ({note})") + ". De vorige legenda en instellingen zijn behouden."
-                    : "Bijwerken mislukt. De vorige legenda en instellingen zijn behouden.";
-                ed.WriteMessage("\n" + error);
-                return error;
-            }
             ed.Regen();
             AcApp.UpdateScreen();
             ed.WriteMessage(note.Length > 0

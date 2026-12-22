@@ -1,6 +1,3 @@
-using System.Drawing;
-using System.Windows.Forms;
-
 namespace NlcsLegenda.Plugin;
 
 internal sealed record SourceViewOption(string Handle, string Layout, int Number, double Scale,

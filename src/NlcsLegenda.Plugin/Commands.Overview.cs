@@ -112,8 +112,7 @@ public partial class Commands
         var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
         var definition = LegendManagement.ActiveRegistry(db, tr, registry).FindById(item.Id);
         if (item.Id.Length > 0 && definition is null) throw new InvalidOperationException("Deze legenda is niet meer aanwezig.");
-        var selected = definition?.Scope == LegendScope.Selection && item.Settings.SourceViewportHandles.Count == 0
-            ? LegendManagement.ResolveHandles(db, definition.SourceHandles, out _).Where(id => !excluded.Contains(id)).ToArray() : null;
+        var selected = LegendManagement.SourceSelection(db, definition, item.Settings, excluded, out _);
         var result = DrawingAnalyzer.Analyze(db, tr, item.Settings, selected, DescriptionCatalog.Default(), excluded, trackSuppressedContents: definition is not null && item.Settings.RetainMissingRows);
         if (definition is not null)
         {
@@ -123,7 +122,6 @@ public partial class Commands
                 LegendRowSamples.Seed(db, tr, definition, result);
                 LegendStore.Save(db, tr, registry);
             }
-            definition.Settings = item.Settings;
             result = ManagedLegendExamples.Prepare(db, tr, definition, result);
             result = LegendRowSamples.Retain(result, definition, refresh: true);
             item.SourceCandidates = result.Entries;
@@ -157,8 +155,7 @@ public partial class Commands
                 target.Settings.ManualEntries = item.Settings.ManualEntries.Select(e => e.Clone()).ToList();
                 target.Settings.SortMode = item.Settings.SortMode;
                 target.Settings.ManualEntryOrder = new List<string>(item.Settings.ManualEntryOrder);
-                if (BuildManagedLegend(db, tr, registry, target, out _, out _) != UpdateResult.Updated)
-                    return $"'{item.Name}' heeft geen bruikbare bronregels. Er is niets gewijzigd.";
+                BuildManagedLegend(db, tr, registry, target, out _, out _);
             }
             LegendStore.Save(db, tr, registry);
             tr.Commit();

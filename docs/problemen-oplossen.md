@@ -2,9 +2,15 @@
 
 [Handleiding](handleiding.md) · [Installatie](installatie.md)
 
-Controleer eerst of je de juiste legenda bewerkt. Elke legenda bewaart haar
-eigen bronnen en instellingen. Gebruik voor een bestaande legenda **Lokale
-instellingen**. Een wijziging aan **Globale standaard** geldt voor nieuwe legenda's.
+Controleer eerst of je de juiste legenda bewerkt. Kies **Lokale instellingen**
+voor de huidige legenda en **Globale standaard** voor nieuwe legenda’s.
+
+| Waar loop je tegenaan? | Controleer |
+| --- | --- |
+| Ik mis een knop of instelling | [Lint of commando](#lint-of-commando-ontbreekt) · [Instellingen zoeken](handleiding.md#instellingen) |
+| De inhoud klopt niet | [Lege legenda](#er-zijn-geen-regels-maar-ik-wil-wel-instellingen-aanpassen) · [Ontbrekende regels](#een-regel-ontbreekt-of-hoort-er-niet-bij) · [Te veel regels](#er-staan-te-veel-regels-in-de-legenda) |
+| De legenda wijkt af van de kaart | [Kleur en lijnpatroon](#de-kleur-of-het-lijnpatroon-wijkt-af-van-de-kaart) · [Opmaak](#de-opmaak-lijkt-anders-dan-de-voorbeelden) · [Ruimte op het blad](#de-legenda-past-niet-in-het-bestaande-venster) |
+| Een bron of publicatie is onvolledig | [Publicatie](#de-publicatie-mist-een-aanvulling) · [KLIC](#klic-gegevens-ontbreken) · [Broncontrole](handleiding.md#broncontrole) |
 
 ## De publicatie mist een aanvulling
 
@@ -47,14 +53,17 @@ als je de legenda automatisch wilt laten vullen.
 
 ## Een regel ontbreekt of hoort er niet bij
 
-Kun je het bronobject in de tekening aanwijzen? Kies dan **Controleren**
+Kun je het bronobject in de tekening aanwijzen? Kies dan **Bronnen → Object controleren**
 (`NLCSLEGENDAELEMENT`) en klik op het object.
 De melding noemt onder meer status, hoofdgroep, elementsoort, zichtbaarheid,
 xref-keuze en handmatige uitsluiting. Controleer dat je de juiste legenda bewerkt.
 
-Onder **Lokale instellingen → Bronnen en inhoud** schakelt **Xrefs meenemen**
-alle xrefs in of uit en vervangt het eerdere uitzonderingen. Kies **Xrefs…**
-om koppelingen apart te kiezen. Een uitgeschakelde bovenliggende xref sluit ook
+Kun je het object niet aanwijzen? Open **Bronnen → Broncontrole**. Zoek
+op de laagnaam of het type object. Bij losse DWG’s kun je de gekoppelde
+bronnen controleren via **Bronbestanden**.
+
+Met **Xrefs meenemen** zet je alles tegelijk aan of uit en vervang je eerdere
+uitzonderingen. Open **Bronnen → Xrefs** voor afzonderlijke koppelingen. Een uitgeschakelde bovenliggende xref sluit ook
 de geneste inhoud uit. Herlaad gewijzigde xrefs voordat je de legenda bijwerkt.
 
 **Overzicht → Vernieuwen** leest de gekozen bron opnieuw. Het zoekfilter in dat
@@ -71,8 +80,8 @@ Bekijk in **Overzicht** de bronlaag, status en kolom **Variant**. Controleer
 daarna onder **Lokale instellingen → Samenvoegen** welk verschil de regels
 gescheiden houdt. Een vinkje betekent dat dit verschil wordt genegeerd.
 
-Wil je bijvoorbeeld riooldiameters combineren, zet dan **Diameters samenvoegen**
-aan voor de juiste groep en het juiste voorbeeldtype. Laat **Soorten samenvoegen**
+Wil je bijvoorbeeld riooldiameters combineren, vink dan **Diameters** aan
+voor de juiste groep en het juiste voorbeeldtype. Laat **Soorten**
 uit om verschillende leidingsoorten te behouden. Verschillen in kleur en
 lijnpatroon blijven bij automatisch samenvoegen apart.
 
@@ -107,6 +116,13 @@ Controleer lange omschrijvingen, grote symbolen, kolommen en de ruimte voor
 opmerkingen en schaalbalk. Pas de inhoud of beschikbare ruimte aan en werk
 de legenda opnieuw bij. Verander de schaal niet alleen om tekst passend te
 maken zonder ook de papiermaten te controleren.
+
+## De arcering kan niet worden overgenomen
+
+Controleer of de xref in het vlak van de arcering in beide richtingen met
+dezelfde factor is verschaald. Bij verschillende factoren kan de plug-in de
+arcering niet met één patroonhoek en schaal tekenen. Het maken of bijwerken
+stopt dan met een melding. Een afwijkende schaal loodrecht op het vlak mag wel.
 
 ## De kleur of het lijnpatroon wijkt af van de kaart
 
@@ -150,16 +166,19 @@ bron vervangen. Zie [KLIC-gegevens](klic-bronnen.md).
 
 ## Lint of commando ontbreekt
 
-Herstart CAD na installatie en controleer de versie van de plug-in via **Help**.
-Gebruik bij een ontbrekende tab eerst het getypte commando `NLCSLEGENDAHELP`.
-Als ook dat onbekend is, controleer de gekozen ZIP-jaargang, eventuele dubbele
-bundles en meldingen over het laden van applicaties. Laat een beheerder eventueel
-de ingestelde applicatiebeveiliging controleren. Verlaag die niet om een melding
-te omzeilen. Vermeld bij een bugmelding of de plug-in automatisch of via NETLOAD laadt.
+1. Kijk onder het pijltje van een lintpaneel. Zo vind je **Object controleren**
+   onder **Bronnen** en **Resetten** onder **Beheer en hulp**.
+2. Ontbreekt het hele tabblad? Start CAD opnieuw en typ `NLCSLEGENDAHELP`.
+3. Is het commando onbekend, controleer dan de gekozen ZIP-jaargang, dubbele
+   installaties en eventuele laadmeldingen. Staat [`APPAUTOLOAD`](https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-33E75B9A-93AC-4FBF-B941-0F99A6AC3617) op `0`?
+   Laat de CAD-beheerder dan de instellingen voor automatisch laden controleren.
+   Houd de [applicatiebeveiliging](installatie.md#uitgever-eenmalig-vertrouwen) intact.
 
 ## FILEDIA of een ErrorReports-map na afsluiten
 
-`FILEDIA` bepaalt of AutoCAD bestandsvensters gebruikt. Een script of ander CAD-proces
+Vraagt AutoCAD op de opdrachtregel om een bestandsnaam? Controleer
+[`FILEDIA`](https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-99736BD7-E60E-4F4A-83F7-436B6F9C67A1).
+Met `1` gebruikt AutoCAD buiten scripts weer bestandsvensters. Een script of ander CAD-proces
 kan dit in een gedeeld profiel veranderen. Noteer welke processen en scripts actief
 waren wanneer de waarde omslaat. Alleen de aanwezigheid van de plug-in zegt
 niet welk programma de waarde heeft gewijzigd.

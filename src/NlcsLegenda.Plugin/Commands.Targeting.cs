@@ -27,7 +27,7 @@ public partial class Commands
     }
 
     private static bool ResolveMutationTarget(Editor ed, Database db, out MutationTarget target,
-        string promptVerb = "Waarop toepassen", string pickVerb = "aanpassen")
+        string pickVerb = "aanpassen")
     {
         target = MutationTarget.Global;
         LegendRegistry reg;
@@ -79,9 +79,8 @@ public partial class Commands
     {
         if (target.IsGlobal)
         {
-            var where = SaveGlobalDefaults(settings);
-            ed.WriteMessage(
-                $"\n{what} opgeslagen als globale standaard ({where}); bestaande legenda's blijven ongewijzigd.");
+            SaveGlobalDefaults(settings);
+            ed.WriteMessage($"\n{what} opgeslagen voor nieuwe legenda’s.");
             return null;
         }
         return ApplySettingsAndRebuild(ed, db, target.LegendId, settings);

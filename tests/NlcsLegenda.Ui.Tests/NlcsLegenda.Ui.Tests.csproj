@@ -12,15 +12,19 @@
     <ProjectReference Include="../../src/NlcsLegenda.Update/NlcsLegenda.Update.csproj" />
     <Compile Include="../../src/NlcsLegenda.Plugin/SoftwareUpdateDialog.cs" Link="SoftwareUpdateDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Updater/UpdaterForm.cs" Link="UpdaterForm.cs" />
+    <Compile Include="../../src/NlcsLegenda.Plugin/RibbonGroup.cs" Link="RibbonGroup.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/Icons.cs" Link="Icons.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/KlicOptionsDialog.cs" Link="KlicOptionsDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/KlicDetailsDialog.cs" Link="KlicDetailsDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/ExampleDialog.cs" Link="ExampleDialog.cs" />
+    <Compile Include="../../src/NlcsLegenda.Plugin/UpdatePreviewDialog.cs" Link="UpdatePreviewDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/RowChoiceDialog.cs" Link="RowChoiceDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/SourceViewportDialog.cs" Link="SourceViewportDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/ManagedLegendDialog.cs" Link="ManagedLegendDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/LinkedExampleDialog.cs" Link="LinkedExampleDialog.cs" />
     <Compile Include="../../src/NlcsLegenda.Plugin/OverviewDialog.cs" Link="OverviewDialog.cs" />
+    <Compile Include="../../src/NlcsLegenda.Plugin/XrefInclusionDialog.cs" Link="XrefInclusionDialog.cs" />
+    <Compile Include="../../src/NlcsLegenda.Plugin/SettingsDialog*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/NlcsLegenda.Plugin/DialogLayout.cs" Link="DialogLayout.cs" />
     <ProjectReference Include="../../src/NlcsLegenda.Core/NlcsLegenda.Core.csproj" />
     <Compile Include="../../src/NlcsLegenda.Plugin/Dialogs.cs" Link="Dialogs.cs" />

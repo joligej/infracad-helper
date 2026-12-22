@@ -59,7 +59,7 @@ internal static class MergedDescription
 
     private static string FormatDiameter(decimal value)
     {
-        // rekenruis uit de weergave; bronwaarden ongewijzigd
+        // alleen afronden voor de weergave
         decimal rounded = decimal.Round(value, 9, MidpointRounding.AwayFromZero);
         return (rounded == 0 ? value : rounded).ToString("G29", CultureInfo.InvariantCulture);
     }

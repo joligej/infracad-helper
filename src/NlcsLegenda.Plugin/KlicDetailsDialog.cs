@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
-using System.Windows.Forms;
 using NlcsLegenda.Core;
 
 namespace NlcsLegenda.Plugin;

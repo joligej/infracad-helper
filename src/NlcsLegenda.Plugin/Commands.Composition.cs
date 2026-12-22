@@ -55,9 +55,7 @@ public partial class Commands
         {
             var definition = registry.FindById(legendId)
                 ?? throw new InvalidOperationException("Legenda niet meer gevonden.");
-            if (definition.Scope == LegendScope.Selection && definition.Settings.SourceViewportHandles.Count == 0)
-                selection = LegendManagement.ResolveHandles(db, definition.SourceHandles, out _)
-                    .Where(id => !excluded.Contains(id)).ToArray();
+            selection = LegendManagement.SourceSelection(db, definition, probe, excluded, out _);
         }
         var catalog = legendId is null ? LoadGlobalCatalog() : DescriptionCatalog.Default();
         var analysis = DrawingAnalyzer.Analyze(db, tr, probe, selection, catalog, excluded);

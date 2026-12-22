@@ -23,8 +23,7 @@ public partial class Commands
             var registry = LegendStore.Load(doc.Database, tr);
             var definition = registry.FindById(target.LegendId) ?? throw new InvalidOperationException("Legenda ontbreekt.");
             var excluded = LegendManagement.CollectManagedIds(doc.Database, tr, registry);
-            var selected = definition.Scope == LegendScope.Selection && definition.Settings.SourceViewportHandles.Count == 0
-                ? LegendManagement.ResolveHandles(doc.Database, definition.SourceHandles, out _) : null;
+            var selected = LegendManagement.SourceSelection(doc.Database, definition, definition.Settings, excluded, out _);
             var analysis = DrawingAnalyzer.Analyze(doc.Database, tr, definition.Settings, selected, excludedIds: excluded);
             LegendRowSamples.Seed(doc.Database, tr, definition, analysis);
             analysis = ManagedLegendExamples.Prepare(doc.Database, tr, definition, analysis);
@@ -38,8 +37,7 @@ public partial class Commands
                 definition.ApprovedRows.Add(new SavedLegendRow { Manual = entry.IsManual || entry.IsBlank, Description = entry.DisplayDescription, Status = entry.Status,
                         CustomStatusName = entry.CustomStatusName, OrderKey = LegendOrder.Key(entry), Sources = entry.Sources.ToList(),
                         ExclusionKeys = entry.ExclusionKeys.ToList(), Appearance = LegendUpdatePlan.Appearance(entry) });
-            if (BuildManagedLegend(doc.Database, tr, registry, definition, out _, out var note, refresh: true) != UpdateResult.Updated)
-                throw new InvalidOperationException("De legenda kon niet worden bijgewerkt.");
+            BuildManagedLegend(doc.Database, tr, registry, definition, out _, out var note, refresh: true);
             LegendStore.Save(doc.Database, tr, registry); tr.Commit(); PurgePending(doc.Database); doc.Editor.Regen();
             doc.Editor.WriteMessage("\nSamenstelling opgeslagen. " + note);
         }

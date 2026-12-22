@@ -81,7 +81,7 @@ public readonly record struct SymbolTransform(Vector3d XAxis, Vector3d YAxis, Ve
 
     public SymbolTransform WithoutRotation()
     {
-        // alleen rotatie in het tekeningvlak; spiegeling en vervorming behouden
+        // spiegeling en vervorming behouden
         if (Math.Abs(XAxis.Z) > 1e-9 || Math.Abs(YAxis.Z) > 1e-9 || XAxis.Length < 1e-12) return this;
         var rotation = Matrix3d.Rotation(-Math.Atan2(XAxis.Y, XAxis.X), Vector3d.ZAxis, Point3d.Origin);
         return new(XAxis.TransformBy(rotation), YAxis.TransformBy(rotation), ZAxis.TransformBy(rotation));
@@ -96,6 +96,6 @@ public readonly record struct SymbolTransform(Vector3d XAxis, Vector3d YAxis, Ve
     private static string Component(double value)
     {
         double rounded = Math.Round(value, 9, MidpointRounding.AwayFromZero);
-        return rounded == 0 ? "0" : rounded.ToString("0.#########", System.Globalization.CultureInfo.InvariantCulture);
+        return rounded.ToString("0.#########;-0.#########;0", System.Globalization.CultureInfo.InvariantCulture);
     }
 }

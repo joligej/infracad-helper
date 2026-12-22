@@ -1,22 +1,25 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using NlcsLegenda.Core;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace NlcsLegenda.Plugin;
 
-internal static class CommandHelp
+internal static partial class CommandHelp
 {
+    private const int Normal = 5100;
     private static bool _pending;
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
-    [DllImport("accore.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl,
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [LibraryImport("accore.dll", StringMarshalling = StringMarshalling.Utf16,
         EntryPoint = "acedSetFunHelp")]
-    private static extern int SetHelp(string command, string file, string topic, int flags);
+    private static partial int SetHelp(string command, string file, string topic, int flags);
 
     public static void Initialize()
     {
         if (_pending || HostEnvironment.IsCoreConsole) return;
-        // commando's zijn pas na initialize geregistreerd
+        // na registratie van de commando’s
         AcApp.Idle += Register;
         _pending = true;
     }
@@ -37,8 +40,8 @@ internal static class CommandHelp
             {
                 var address = OfflineHelp.Find(command);
                 if (address is null) continue;
-                // de native helpviewer zoekt relatieve html-paden niet op
-                if (SetHelp(command, address.LocalPath, "", 0) != 5100)
+                // absoluut pad voor de helpviewer
+                if (SetHelp(command, address.LocalPath, "", 0) != Normal)
                     throw new InvalidOperationException("F1 kon niet worden gekoppeld aan " + command + ".");
             }
         }

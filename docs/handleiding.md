@@ -1,712 +1,632 @@
 # Handleiding NLCS Legenda
 
-[Installeren](installatie.md) · [Problemen oplossen](problemen-oplossen.md) · [Terug naar het project](../README.md)
-
-Met NLCS Legenda maak je een legenda van de lijnen, arceringen en symbolen in je
-tekening. Je kiest welke onderdelen erin komen en hoe ze worden omschreven. Als
-het ontwerp verandert, werk je de legenda bij met behoud van je keuzes.
-
-Deze handleiding gaat uit van AutoCAD of Civil 3D en een model dat in meters is
-getekend. De knoppen staan op het lint **NLCS Legenda**. De bijbehorende commando's
-staan [onderaan](#commandos). Waar **Lokale instellingen → Opmaak** staat, open je
-eerst Lokale instellingen en kies je daarna Opmaak in de lijst links.
-
-## Hulp tijdens het werken
-
-Met **Help** op het lint of `NLCSLEGENDAHELP` open je deze handleiding in je browser.
-De tekst en afbeeldingen worden met de plug-in geïnstalleerd. Je hebt daarvoor
-geen internet nodig. De handleiding hoort bij jouw geïnstalleerde versie en komt
-uit dezelfde documentatie als op GitHub.
-
-Druk tijdens een legenda-commando op **F1** voor uitleg over dat commando. In een
-instellingenvenster open je met **Hulp** of de F1-toets de uitleg bij het
-gekozen onderdeel. Het venster blijft open en je instellingen veranderen niet.
-In de handleiding kun je op woorden zoeken, bijvoorbeeld `xrefs` of `schaalbalk`.
-Links naar GitHub en andere websites hebben wel internet nodig.
-
-## Waar wil je mee aan de slag?
-
-- [Een eerste legenda plaatsen](#eerste-legenda)
-- [Instellingen voor één legenda of voor nieuwe legenda's aanpassen](#instellingen)
-- [Xrefs en kaartvensters kiezen](#bronnen-kiezen)
-- [Losse tekeningen uitlezen](#losse-dwgs-als-bron)
-- [Alleen gewijzigde bronnen verwerken](#gewijzigde-bronbestanden)
-- [De bestandsgrootte controleren](#opslag-en-opschonen)
-- [Een lichte DWG voor de kaderbestanden maken](#publiceren-als-dwg)
-- [Regels toevoegen, uitsluiten en ordenen](#de-inhoud-samenstellen)
-- [Teksten en statussen aanpassen](#teksten-en-statussen)
-- [Regels samenvoegen](#regels-samenvoegen)
-- [Schaal, opmaak en opmerkingen instellen](#schaal-en-opmaak)
-- [Een eigen voorbeeld of bronobject gebruiken](#voorbeelden-kiezen-en-koppelen)
-- [Bijwerken met behoud van je keuzes](#bijwerken-en-keuzes-bewaren)
-- [De legenda op een tekenblad plaatsen](#de-legenda-op-een-tekenblad)
-- [Instellingen delen en tekenbladen vergelijken](#meerdere-legendas-en-tekenbladen)
-- [Hoeveelheden bekijken en exporteren](#hoeveelheden-en-export)
+[Installeren](installatie.md) · [Problemen oplossen](problemen-oplossen.md) · [Alle commando’s](#commandos)
 
 ## Eerste legenda
 
-1. Open de tekening waarin de legenda moet komen en ga naar modelruimte.
-   Werk je in een kaderbestand met xrefs, open dan dat kaderbestand.
-2. Kies **Genereren** op het lint of typ `NLCSLEGENDA`.
-3. Kies **Schaal** en vul de schaalnoemer in. Voor een kaart op 1:500 vul je `500` in.
-4. Standaard gebruikt de plug-in de hele tekening. Kies op de opdrachtregel
-   **Uitkiezen** om objecten aan te wijzen of **Bestanden** om losse DWG's te lezen.
-5. Kies **Plaatsen** en zet de legenda met de muis naast je tekening.
-6. Open **Lokale instellingen** om bronnen, inhoud en opmaak te controleren.
-   Met **Toepassen** zie je het resultaat meteen in dezelfde legenda.
+1. Open de tekening waarin de legenda moet komen. Ga naar modelruimte.
+2. Kies op het lint **NLCS Legenda → Genereren** of typ `NLCSLEGENDA`.
+3. Kies **Schaal** op de opdrachtregel. Voor 1:500 vul je `500` in.
+4. Gebruik de hele tekening, wijs met **Uitkiezen** een selectie aan of kies
+   met **Bestanden** een of meer losse DWG’s.
+5. Kies **Plaatsen** en klik waar de legenda moet komen.
+6. Controleer de regels in **Overzicht**. Met **Samenstellen** voeg je regels
+   toe of vink je ze uit.
 
-Een nieuwe legenda komt standaard als één blok in modelruimte te staan. Met
-**Exploderen bij plaatsen** kun je losse objecten kiezen. Gebruik in beide
-gevallen de functies van de plug-in om teksten en voorbeelden aan te passen.
-Rechtstreekse wijzigingen aan de getekende legenda kunnen bij het bijwerken
-verdwijnen.
+De legenda staat standaard als één blok in modelruimte. **Exploderen bij plaatsen**
+maakt er losse objecten van. Gebruik in beide gevallen de plug-in voor correcties
+die je wilt behouden. Bij **Bijwerken** tekent de plug-in de legenda opnieuw.
+
+| Wat wil je doen? | Ga naar |
+| --- | --- |
+| De regels afstemmen op een kaderblad | [Xrefs en kaartvensters](#werken-in-een-kaderbestand-met-xrefs) |
+| Meerdere legenda’s in één tekening beheren | [Losse DWG’s](#losse-dwgs-als-bron) · [Publiceren](#publiceren-als-dwg) · [Opschonen](#opslag-en-opschonen) |
+| Een regel aanpassen | [Tekst](#een-omschrijving-aanpassen) · [Volgorde](#overzicht-en-eigen-volgorde) · [Voorbeeld](#een-bronobject-als-voorbeeld-gebruiken) |
+| Minder regels op het blad | [Samenvoegen](#regels-samenvoegen) · [Uitsluiten](#objecten-aanklikken-om-regels-uit-te-sluiten) |
+| De schaal en de ruimte op het blad regelen | [Opmaak](#schaal-en-opmaak) · [Viewport](#een-viewport-rond-de-legenda) |
+| Het ontwerp is gewijzigd | [Bijwerken](#een-gewijzigde-tekening-verwerken) · [Goedkeuring behouden](#goedgekeurde-samenstelling-vastzetten) |
+| Gegevens controleren | [Ontbrekende regels](#nagaan-waarom-iets-ontbreekt) · [KLIC](#klic-gegevens-bekijken) · [Hoeveelheden](#hoeveelheden-en-export) |
 
 ### Leeg beginnen
 
-Je kunt ook een legenda plaatsen als er nog geen regels zijn gevonden. Dat is
-handig als je eerst de xrefs wilt kiezen. Open na het plaatsen **Lokale instellingen →
-Bronnen en inhoud**, kies de bronnen en klik op **Toepassen**. Eigen regels voeg je
-toe via **Samenstellen**.
+Zijn er nog geen bronobjecten gevonden? Kies toch **Plaatsen**. Je kunt daarna
+[xrefs kiezen](#xrefs) en de legenda laten vullen.
 
-Met de optie **Blanco** bij Genereren begin je bewust zonder automatische regels.
-De samenstelling staat dan vast. Je kunt zelf regels toevoegen. Gevonden
-bronregels verschijnen als voorstel en komen pas in de legenda nadat je ze
-goedkeurt via **Samenstelling vastzetten**. Daar kun je het vastzetten ook uitzetten.
+Kies **Blanco** als je zelf wilt bepalen welke regels erin komen. De samenstelling
+staat dan vast. Voeg eigen regels toe met **Samenstellen**. Bronregels verschijnen
+als voorstel onder **Samenstelling vastzetten**. Daar kun je ze goedkeuren of de
+samenstelling weer vrijgeven.
 
-Staan titel, opmerkingen, kader en alle andere zichtbare onderdelen uit, dan
-verschijnt de hulptekst **Lege legenda**. Die wordt niet geplot en zorgt ervoor
-dat je de legenda nog kunt aanwijzen.
+Zijn alle zichtbare onderdelen uitgeschakeld, dan kun je de legenda nog aanwijzen
+aan de tekst **Lege legenda**. Die tekst verschijnt niet op de plot.
 
 ### Werken in een kaderbestand met xrefs
 
-Werk je met een aparte ondergrond of KLIC-xref, begin dan in het kaderbestand.
+1. Plaats de legenda in het kaderbestand.
+2. Kies bij **Bronnen → Xrefs** welke tekeningen meetellen.
+3. Kies **Kaartvensters** als je alleen de objecten binnen bepaalde kaarten
+   op dit blad wilt opnemen. Laat de overzichtskaart buiten de selectie.
+4. Vink in **Samenstellen** de gewenste regels aan. Zet ze in **Overzicht**
+   in de juiste volgorde en controleer de omschrijvingen.
+5. Kies **Samenstelling vastzetten** zodra de inhoud is goedgekeurd.
+6. Plaats de legenda op het blad met **Viewport** of **Naar model of layout**.
 
-1. Plaats de legenda in het kaderbestand, eventueel eerst leeg.
-2. Kies onder **Lokale instellingen → Bronnen en inhoud → Xrefs…** de benodigde xrefs.
-3. Kies **Kaartvensters** als alleen de inhoud van bepaalde kaarten op het blad
-   mag meetellen. Laat een overzichtskaartje en het venster van de legenda uitgevinkt.
-4. Controleer via **Samenstellen** welke regels je wilt opnemen.
-5. Pas omschrijvingen en volgorde aan in **Overzicht**.
-6. Gebruik **Samenstelling vastzetten** zodra de inhoud is goedgekeurd.
-7. Plaats de legenda op de layout met **Viewport** of **Naar model of layout**.
+Een *kaartvenster* geeft het ontwerp weer en bepaalt welke objecten meetellen.
+Een *legendavenster* laat de legenda zelf zien.
 
-Een *kaartvenster* toont het ontwerp op je layout. Het kan bepalen welke
-bronobjecten in de legenda horen. Een *legendavenster* toont de legenda zelf.
-Dat venster is dus geen bron voor de legenda.
+## Hulp tijdens het werken
+
+Druk op **F1** tijdens een commando of kies **Hulp** in het venster waarin je werkt.
+Je krijgt uitleg bij dat onderdeel. Met **Help** op het lint of `NLCSLEGENDAHELP`
+open je de hele handleiding. De tekst en afbeeldingen staan op je computer.
+
+In de offline handleiding kun je zoeken op een woord of een commando,
+bijvoorbeeld `schaalbalk` of `NLCSLEGENDAUPDATE`. Met Enter ga je naar de
+eerste treffer.
+
+Staat een knop niet in beeld? Klik op het pijltje onder de naam van het
+lintpaneel. Zo vind je bijvoorbeeld **Broncontrole** onder **Bronnen**.
+
+| Paneel | Direct zichtbaar | Onder het pijltje |
+| --- | --- | --- |
+| Legenda | Genereren, Bijwerken, Overzicht | |
+| Bronnen | Bronbestanden, Gewijzigde DWG’s, Xrefs | Kaartvensters, Broncontrole, Object controleren |
+| Regels | Samenstellen, Samenstelling vastzetten, Uitvinken | Regel overnemen, Gekoppeld voorbeeld, Statussen |
+| Tekst en lagen | Elementtekst, Omschrijvingen, Laagnaam | |
+| Uitvoer | Viewport, Naar model of layout, Publiceren | Bladen vergelijken, Exporteren, Batch |
+| Instellingen | Lokale instellingen, Globale standaard, Profielen | |
+| Beheer en hulp | Legenda’s, Opslag, Help | Resetten, Instellingenbestanden, Updates controleren |
 
 ## Instellingen
 
-Elke legenda bewaart haar eigen instellingen in de DWG. De globale standaard is
-alleen het startpunt voor nieuwe legenda's.
+| Wat wil je aanpassen? | Kies op het lint |
+| --- | --- |
+| Eén bestaande legenda | **Lokale instellingen**. Bij meerdere legenda’s wijs je de juiste aan of kies je die uit een lijst. |
+| De opzet voor volgende legenda’s | **Globale standaard**. Dit kan ook in een lege tekening. Bestaande legenda’s blijven zoals ze zijn. |
+| Een opzet bewaren of delen | [Profielen](#profielen-bewaren-en-delen) |
 
-| Wat wil je aanpassen? | Gebruik | Gevolg |
-| --- | --- | --- |
-| De legenda waaraan je nu werkt | **Lokale instellingen** | Alleen de gekozen legenda verandert. |
-| De opzet voor volgende legenda's | **Globale standaard** | Bestaande legenda's houden hun instellingen. |
-| Een opzet bewaren of delen | **Profielen** | Je slaat instellingen op en kiest later waar je ze wilt laden. |
+Druk op Ctrl+F of klik in **Zoek instelling**. Typ bijvoorbeeld `diameter`.
+Links zie je de onderdelen met een treffer. Kies er een om naar de instelling
+te gaan. Maak het zoekveld leeg om alle onderdelen weer te zien.
 
-Bij één legenda openen de lokale instellingen direct. Bij meerdere legenda's
-wijs je de gewenste legenda aan of kies je die uit een lijst. De globale
-standaard kun je ook aanpassen als er nog geen legenda is geplaatst.
-
-**Toepassen** werkt de gekozen legenda bij en houdt het venster open. **Opslaan**
-doet hetzelfde en sluit het venster. Na Toepassen zijn beide knoppen uitgeschakeld
-totdat je weer iets wijzigt. **Annuleren** sluit het venster zonder de nog niet
-toegepaste wijzigingen op te slaan. Eerder toegepaste wijzigingen blijven staan.
-Lukt het toepassen niet, dan blijft het venster open en blijft de vorige legenda behouden.
+**Toepassen** werkt de legenda bij en laat het venster open. **Opslaan** sluit
+het venster na het bijwerken. Beide knoppen worden pas weer actief als je iets
+wijzigt. **Annuleren** laat eerder toegepaste wijzigingen staan. Mislukt het
+bijwerken, dan blijft de vorige legenda behouden en kun je de instellingen
+meteen aanpassen.
 
 ![Lokale instellingen met de onderdelen links in het venster](instellingen.png)
 
 ## Bronnen kiezen
 
-Het *voorbeeld* is de lijn, arcering of het symbool naast de omschrijving.
-De *bron* bepaalt welke objecten meetellen. Je kunt een voorbeeld de bron
-laten volgen of zelf een vast voorbeeld kiezen.
+De *bron* bepaalt welke objecten meetellen. Het *voorbeeld* is de lijn,
+arcering of het symbool naast de omschrijving.
 
-| Wat wil je in de legenda zien? | Kies |
+| Wat wil je laten zien? | Kies |
 | --- | --- |
-| Onderdelen uit een of meer ontwerpbestanden, zonder die als xref te laden | [Losse DWG's](#losse-dwgs-als-bron) |
-| Onderdelen uit het kaderbestand en de daarin geladen xrefs | [Xrefs](#xrefs) |
-| Alleen het gedeelte van de kaart dat op het blad staat, eventueel met aangepaste laagkleuren | [Kaartvensters](#kaartvensters-kiezen) |
+| Ontwerpbestanden die je niet als xref wilt laden | [Losse DWG’s](#losse-dwgs-als-bron) |
+| De tekening met de daarin geladen ondergronden | [Xrefs](#xrefs) |
+| Een deel van de kaart, met de laagkleuren die je op het blad ziet | [Kaartvensters](#kaartvensters-kiezen) |
 
 ### Losse DWG's als bron
 
-Stel dat je één DWG met alle legenda's voor een project bijhoudt. In dat
-**werkbestand** kun je voor de ene legenda alleen de riolering kiezen en voor
-de andere ook de verharding. De ontwerpbestanden blijven los van het werkbestand.
+Je kunt alle legenda’s van een project in één werkbestand bijhouden. Kies
+bijvoorbeeld voor de eerste legenda alleen `Riolering.dwg` en voor de tweede
+ook `Verharding.dwg`.
 
 1. Open het werkbestand in modelruimte. Kies **Genereren** en stel de schaal in.
-2. Kies op de opdrachtregel **Bestanden**. Houd Ctrl ingedrukt om meerdere
-   DWG's uit dezelfde map te selecteren. Wil je toch de geopende tekening
-   gebruiken? Kies dan **Tekening** voordat je de legenda plaatst.
-3. Kies **Plaatsen** en wijs de plek van de legenda aan.
-4. Controleer de regels en voorbeelden in **Overzicht**.
+2. Kies **Bestanden** op de opdrachtregel. Selecteer met Ctrl meerdere DWG’s
+   uit dezelfde map. Met **Tekening** keer je terug naar het werkbestand.
+3. Kies **Plaatsen**, wijs de plek aan en controleer de regels in **Overzicht**.
 
-Ook een eigen regel kun je koppelen aan een object uit een losse DWG.
-Selecteer de regel in **Overzicht**, klik op **Bron koppelen** en kies het
-voorbeeld. Geef aan of je het huidige voorbeeld wilt houden of voortaan
-de weergave uit de bron wilt gebruiken.
+De plug-in leest de laatst opgeslagen modelruimte van elke gekozen DWG. Kies
+ook de verhardingstekening als die alleen als xref in de rioleringstekening
+hangt. De bestandsnaam komt voor de laagnaam te staan, bijvoorbeeld
+`Riolering|B-WE-RI-PUT-S`. Gebruik per legenda verschillende bestandsnamen,
+ook als de bestanden in andere mappen staan.
 
-De plug-in leest de laatst opgeslagen modelruimte van elke gekozen DWG.
-Hangt de verharding als xref in de rioleringstekening, kies dan ook de DWG
-van de verharding als je die wilt meenemen. De naam van het bestand staat
-voor de laagnaam, bijvoorbeeld `Riolering|B-WE-RI-PUT-S`. Kies daarom per
-legenda bestanden met verschillende namen, ook als ze in andere mappen staan.
+**Bij een bestaande legenda** kies je **Bronnen → Bronbestanden**. De eerste
+keer selecteer je de bestanden. Daarna zie je op de opdrachtregel een
+genummerde lijst met paden.
 
-**Bij een bestaande legenda** kies je op het lint **DWG-bestanden → Bronbestanden**.
-De eerste keer kies je meteen de DWG's. Is er al een koppeling, dan zie je
-op de opdrachtregel een genummerde lijst met de volledige bestandspaden.
-
-| Optie | Wat gebeurt er? |
+| Optie | Werking |
 | --- | --- |
-| **Toevoegen** | Je kiest extra bestanden, bijvoorbeeld uit een andere map. |
-| **Vervangen** | Je kiest de hele lijst opnieuw. Gebruik dit als je een bron hebt verplaatst. |
-| **Weghalen** | Je geeft het nummer op van de DWG die je wilt loskoppelen. Het bestand zelf blijft staan. |
-| **Tekening** | Je verwijdert de bestandskoppelingen en keert terug naar de bronnen in het werkbestand. |
+| **Toevoegen** | Kies extra bestanden, bijvoorbeeld uit een andere map. |
+| **Vervangen** | Kies alle bestanden opnieuw. Gebruik dit als je een bron hebt verplaatst. |
+| **Weghalen** | Geef het nummer op van de te verwijderen koppeling. De DWG blijft staan. |
+| **Tekening** | Ga terug naar de bronnen in het werkbestand. |
 
-De keuze geldt alleen voor deze legenda. Zolang je losse DWG's gebruikt,
-zoekt de plug-in de automatische regels in die bestanden. De objectselectie,
-xrefs en kaartvensters van het werkbestand tellen dan niet mee.
+Zolang je losse DWG’s gebruikt, tellen de objectselectie, xrefs en kaartvensters
+van het werkbestand niet mee voor deze legenda. Werk met xrefs als dezelfde
+tekening meerdere keren in het kader is ingevoegd of als je de kleuren in
+het kaderbestand hebt aangepast.
 
-Staat dezelfde xref meerdere keren in het kaderbestand? Blijf dan met de
-xrefs werken. Bij een overstap naar één losse DWG kan de plug-in die
-invoegingen niet van elkaar onderscheiden.
+Een eigen regel koppelen? Kies **Overzicht → Bron koppelen**, wijs het
+voorbeeld in de lijst aan en kies of de regel de bron moet volgen.
 
 ### Gewijzigde bronbestanden
 
-Sla de brontekeningen op. Kies in het werkbestand **DWG-bestanden → Gewijzigde DWG’s**.
-Is alleen de verharding gewijzigd, dan blijft de legenda voor de riolering
-uit het voorbeeld hierboven staan. Je krijgt de wijzigingen voor de
-gecombineerde legenda te zien. Controleer de lijst en kies **Bijwerken**.
+Sla de brontekeningen op. Kies **Bronnen → Gewijzigde DWG’s** in het werkbestand.
+Controleer de voorgestelde wijzigingen en kies **Bijwerken**. Is in het vorige
+voorbeeld alleen de verharding veranderd, dan werkt de plug-in alleen de
+gecombineerde legenda bij.
 
-De controle geldt voor legenda's met losse DWG's. Ook een wijziging in het
-gekoppelde bestand met projectomschrijvingen of in de voorbeeldbibliotheek telt
-mee. Toon je de datum in de legenda, dan telt een nieuwe dag ook als wijziging.
-Bij een onleesbare bron blijft de vorige legenda staan. Controleer de melding
-op de opdrachtregel.
+Deze controle werkt voor legenda’s met losse DWG’s. Ook wijzigingen in het
+projectbestand met omschrijvingen of in de voorbeeldbibliotheek tellen mee.
+Toon je de datum, dan telt een nieuwe dag ook mee. Bij een onleesbare bron
+blijft de vorige legenda staan. Lees de melding op de opdrachtregel.
 
-Heb je iets in het werkbestand zelf aangepast of een xref herladen?
-Kies **Bijwerken** voor één legenda of **Legenda's → Alles** voor alle
-legenda's, ook die met losse DWG's.
+Heb je een xref herladen of in het werkbestand getekend? Kies **Bijwerken**
+voor één legenda of **Legenda’s → Alles** voor alle legenda’s, ook die met losse DWG’s.
 
 ### Opslag en opschonen
 
-Kies **DWG-bestanden → Opslag → Overzicht**. De bovenste regel toont hoeveel
-ruimte de gegevens van de plug-in innemen. De getekende objecten en blokken
-vallen buiten die meting.
+**Beheer en hulp → Opslag → Overzicht** toont het ruimtegebruik en de laatste
+verwerkingstijden.
 
-Per legenda en per bron zie je een schatting. Tel die getallen niet bij elkaar op.
-Verwijzen zes legenda's naar dezelfde put, dan kan de plug-in de gegevens van
-die put één keer bewaren. Onder **Bron** zie je zowel het aantal verwijzingen
-als het aantal unieke vermeldingen.
+| Regel | Wat zie je? |
+| --- | --- |
+| Tekening | Alle opgeslagen legendagegevens. Getekende objecten en blokken vallen buiten deze meting. |
+| Lokaal | De ruimte voor eerdere bronanalyses op deze computer. |
+| Legenda | Aantal regels, geschatte opslag en tijd voor de analyse en het tekenen in deze sessie. |
+| Bron | Aantal verwijzingen en unieke vermeldingen. Bij losse DWG’s ook de leestijd en het pad. |
 
-Na het bijwerken zie je per legenda hoelang de analyse en het tekenen duurden.
-Bij losse DWG's zie je ook de leestijd per bestand. **Hergebruikt** betekent dat
-de plug-in de bronobjecten al had gelezen. De tijden gelden voor de huidige sessie.
+Tel de schattingen niet bij elkaar op. Verwijzen zes legenda’s naar dezelfde
+put, dan hoeft de tekening de gegevens van die put maar één keer op te slaan.
 
-**Lokaal hergebruikt** zie je als de plug-in een eerdere analyse van deze DWG
-op je computer heeft gevonden. Hij controleert eerst de inhoud van het bestand
-en de instellingen waarmee je de lagen selecteert. Ook na het sluiten van
-AutoCAD kun je zo verder werken met dezelfde bronnen.
+**Werkbestand kleiner maken**
 
-De plug-in bewaart deze analyses versleuteld voor je Windows-account in
-`%LOCALAPPDATA%\NlcsLegenda\Bronnen`. Samen nemen ze maximaal 128 MiB in.
-Kies **Opslag → Cachelegen** om de lokale analyses van al je projecten te wissen. Je bronbestanden en legenda's blijven staan.
-Wil je een analyse meteen opnieuw uitvoeren, kies dan **Bijwerken**.
+1. Bewaar een kopie. Versie 1.44.0 en ouder kunnen de nieuwe opslagvorm niet lezen.
+2. Kies **Opslag → Opschonen**. De plug-in comprimeert de gegevens en verwijdert
+   ongebruikte legenda- en voorbeeldblokken. Je ziet het verschil op de opdrachtregel.
+3. Sla de tekening met `SAVEAS` onder een nieuwe naam op. AutoCAD schrijft dan
+   de hele DWG opnieuw. Bij gewoon opslaan kan vrijgekomen ruimte achterblijven.
 
-**Bewaar bij de overstap een kopie van je werkbestand.** Oudere versies van de
-plug-in kunnen de nieuwe opslagvorm niet lezen.
+**Eerder gelezen bronnen**
 
-1. Kies **Opslag → Opschonen**. De plug-in comprimeert de legendagegevens en
-   verwijdert oude legenda- en voorbeeldblokken die nergens meer in gebruik
-   zijn. De getekende legenda's blijven staan.
-2. Lees op de opdrachtregel hoeveel ruimte de gegevens voor en na het opschonen innemen.
-3. Gebruik `SAVEAS` en kies een nieuwe naam. AutoCAD schrijft dan de hele DWG
-   opnieuw. Bij gewoon opslaan kan de vrijgekomen ruimte nog in het bestand zitten.
+Bij **Hergebruikt** had de plug-in de bron al gelezen. Bij **Lokaal hergebruikt**
+kwam de analyse van je computer, bijvoorbeeld na het opnieuw openen van de DWG.
+De plug-in controleert eerst het bestand en de instellingen voor de laagselectie.
+
+Deze analyses staan versleuteld voor je Windows-account in
+`%LOCALAPPDATA%\NlcsLegenda\Bronnen` en nemen samen maximaal 128 MiB in.
+**Opslag → Cachelegen** wist de lokale analyses van al je projecten. De
+tekeningen blijven staan. Kies daarna **Bijwerken** om een analyse opnieuw te doen.
 
 ### Publiceren als DWG
 
-Gebruik voor de kaderbestanden een aparte **publicatie**. Die DWG bevat de
-getekende legenda's zonder bronkoppelingen en instellingen. Wijzigingen in
-de legenda's maak je voortaan in het werkbestand.
+Gebruik een aparte publicatie als xref in de kaderbestanden. Bewaar het
+werkbestand voor de volgende wijziging. Alleen daar staan de bronkoppelingen
+en instellingen.
 
-1. Werk de legenda's zo nodig bij en sla het werkbestand op. **Publiceren**
-   gebruikt de legenda's zoals ze nu getekend zijn.
-2. Kies **DWG-bestanden → Publiceren**. Vanuit modelruimte publiceer je alle
-   legenda's in modelruimte. Op een layout krijg je de keuze tussen **Model**
-   en **Layout**. Zie je de legenda door een viewport, kies dan **Model**.
-   Kies **Layout** voor legenda's die je rechtstreeks op dit blad hebt geplaatst.
-3. Kies een aparte bestandsnaam, bijvoorbeeld `Legenda-publicatie.dwg`.
-   De legenda's komen in de modelruimte van die DWG te staan.
-4. Koppel de publicatie als xref aan de kaderbestanden. Controleer de positie
-   en schaal op het blad.
+1. Werk de legenda’s bij en sla het werkbestand op. Publiceren neemt de
+   legenda’s over zoals ze nu getekend zijn.
+2. Kies **Uitvoer → Publiceren**. Vanuit modelruimte publiceer je alle legenda’s
+   in modelruimte. Op een layout kies je **Model** voor legenda’s die je door
+   een viewport ziet, of **Layout** voor legenda’s die op dit blad zelf staan.
+3. Kies een aparte naam, bijvoorbeeld `Legenda-publicatie.dwg`. De legenda’s
+   komen in de modelruimte van die DWG te staan.
+4. Koppel de publicatie als xref aan je kaderbestanden en controleer de schaal
+   en positie. Publiceer voortaan onder dezelfde naam en herlaad de xref.
 
-**Bij een volgende uitgave** publiceer je vanuit het werkbestand opnieuw op
-dezelfde locatie en onder dezelfde naam. Herlaad de xref in de kaderbestanden.
-Zo hoef je de legenda's niet opnieuw te plaatsen.
-
-De plug-in neemt alleen zichtbare legendaobjecten op plottende lagen mee.
-Een losse tekst of arcering die je over een legenda tekent, blijft achter in
-het werkbestand. Neem de aanvulling eventueel eerst op als eigen regel.
-Bevat een voorbeeld een gekoppelde afbeelding, onderlegger of puntenwolk?
-Vervang dat voorbeeld door losse geometrie en publiceer opnieuw.
+Alleen zichtbare legendaobjecten op plottende lagen gaan mee. Losse teksten en
+arceringen die over de legenda heen liggen, blijven in het werkbestand. Neem
+zo’n aanvulling eerst op via [Regel overnemen](#een-getekende-regel-overnemen).
+Vervang gekoppelde afbeeldingen, onderleggers of puntenwolken in een voorbeeld
+door losse geometrie voordat je publiceert.
 
 ### Xrefs
 
-Open **Lokale instellingen → Bronnen en inhoud → Xrefs…** om per xref te kiezen
-of die meetelt. Het commando `NLCSLEGENDAXREFS` opent dezelfde keuze.
+Kies **Bronnen → Xrefs** of open **Lokale instellingen → Bronnen en inhoud → Xrefs…**.
+Zoek op een deel van de naam. **Resultaten aan** en **Resultaten uit** werken
+op de gevonden xrefs. Maak het zoekveld leeg om de hele lijst te zien.
 
-**Xrefs meenemen** schakelt alle xrefs tegelijk in of uit en vervangt eerdere
-uitzonderingen. Gebruik daarom **Xrefs…** als je afzonderlijke bronnen wilt kiezen.
-Een uitgeschakelde bovenliggende xref sluit ook de daarin geneste xrefs uit.
+![Xrefs kiezen voor de huidige legenda](xrefs.png)
 
-De plug-in kan voorbeelden uit alleen-lezen of vergrendelde bronnen gebruiken.
-Ze worden op lokale legendalagen getekend. De bron-xrefs blijven ongewijzigd.
+Zet je een bovenliggende xref uit, dan vallen de geneste xrefs ook weg.
+Met **Xrefs meenemen** wijzig je alle xrefs tegelijk en vervang je eerdere
+uitzonderingen.
 
-Is een bronbestand op schijf gewijzigd sinds het laden, herlaad die xref dan
-voordat je de legenda bijwerkt. Bij een verschil tussen de geladen en opgeslagen
-bronversie geeft de plug-in een melding en blijft de vorige legenda behouden.
+Herlaad een gewijzigde xref voordat je de legenda bijwerkt. Verschillen de
+geladen versie en de versie op schijf, dan krijg je een melding en blijft de
+vorige legenda staan. Voorbeelden uit alleen-lezen xrefs komen op lokale
+legendalagen. De bronbestanden blijven ongewijzigd.
 
 ### Kaartvensters kiezen
 
-Met **Kaartvensters** of **Bronnen en inhoud → Kaartvensters kiezen…** beperk je
-de bron tot de kaarten die bij deze legenda horen.
+Wil je alleen de objecten binnen de kaarten op je blad opnemen?
 
-1. Open **Lijst**. Je ziet de kaartvensters van alle layouts, ook als je zelf in
-   modelruimte werkt.
-2. Zoek op de bladnaam en vergelijk de schaal, papiermaat en schematische positie.
-3. Vink de gewenste kaarten aan. Laat overzichtskaarten en vensters die een
-   legenda tonen uitgevinkt. Gekoppelde legendavensters worden al uit de lijst gelaten.
-4. Bevestig de bronkeuze.
+1. Kies **Bronnen → Kaartvensters → Lijst** of ga naar **Bronnen en inhoud →
+   Kaartvensters kiezen…** in de lokale instellingen.
+2. Zoek op bladnaam. Controleer de schaal, het formaat en de getoonde positie.
+3. Vink de gewenste kaarten aan en bevestig de keuze. Je kunt verschillende
+   layouts combineren. Een zoekfilter laat eerdere vinkjes staan.
 
-Het zoekfilter verbergt alleen regels in de lijst. Eerder gezette vinkjes blijven
-bewaard. Een venster op een andere layout is gewoon te kiezen. Een uitgezet
-venster niet. Ontbreekt een eerder gekozen venster, dan blijft dat in de lijst
-zichtbaar totdat je de bronkeuze herstelt.
+Met **Toevoegen** wijs je vensters op het huidige blad aan. **HeleTekening**
+wist de beperking tot kaartvensters. De keuze blijft in deze DWG bewaard.
+
+Gebruik orthogonale aanzichten. Uitgezette vensters en perspectiefvensters
+zijn ongeschikt. Gekoppelde legendavensters staan al buiten de lijst. Een
+ontbrekend venster blijft herkenbaar totdat je de selectie herstelt.
+
+Overlappen kaarten elkaar, dan telt een object met dezelfde weergave één
+keer mee. Bij verschillende kaartschalen krijg je een melding. De schaal van
+de legenda blijft gelijk.
 
 ![Kaartvensters op verschillende tekenbladen kiezen](kaartvensters.png)
 
-Met **Toevoegen** kun je vensters op het huidige blad aanwijzen. **HeleTekening**
-verwijdert de beperking tot kaartvensters. Deze keuze hoort bij de DWG en wordt
-niet overgenomen in de globale standaard.
-
-Alleen het zichtbare kaartgebied telt mee. Een bronobject met dezelfde weergave
-wordt bij overlappende kaartvensters één keer geteld. Bij verschillende kaartschalen
-krijg je een melding. De ingestelde legendaschaal verandert daardoor niet.
-Gebruik een orthogonale kaartweergave. Perspectiefvensters worden niet ondersteund.
-
 ### Kleuren en stijlen van de kaart volgen
 
-Bij losse DWG's komen de kleuren en lijnstijlen uit de gekozen bestanden.
-Heb je de KLIC-kleuren alleen in het kaderbestand aangepast, werk dan met
-de xref in dat bestand. Zonder gekozen kaartvensters gebruikt de legenda
-de algemene laaginstellingen van het kaderbestand, inclusief de aangepaste
-xref-kleuren.
+| Waar heb je de kleur aangepast? | Hoe neem je die over? |
+| --- | --- |
+| In de ontwerptekening zelf | Lees de opgeslagen DWG uit of herlaad de xref. |
+| Op een xref-laag in het kaderbestand | Werk met de xref in het kaderbestand. Gebruik de algemene laagweergave. |
+| Alleen in een viewport op de layout | Kies dat kaartvenster en laat **Laagweergave uit de gekozen kaartvensters** aanstaan. |
 
-Na het kiezen van kaartvensters staat **Laagweergave uit de gekozen kaartvensters**
-standaard aan. Voorbeelden volgen dan de kleur, het lijntype, de lijndikte en de
-transparantie van die vensters. Ook zichtbare delen van symbolen tellen mee.
+Zonder kaartvensters gelden de algemene laaginstellingen van het kaderbestand.
+Na het kiezen van vensters volgt de legenda standaard hun kleur, lijntype,
+lijndikte en transparantie. Dat geldt ook voor zichtbare delen van symbolen.
 
-Zet deze optie uit om de algemene laagweergave te gebruiken. De kaartbegrenzing
-en bevroren lagen blijven dan wel bepalen wat meetelt. **Broncontrole** maakt
-verschillen met de viewportweergave zichtbaar. De plug-in verandert de bronlagen
-en kaartvensters hiervoor niet.
+Zet de optie uit om de algemene weergave te gebruiken. De kaartbegrenzing
+en bevroren lagen blijven bepalen welke objecten meetellen. Controleer bij
+een afwijkend voorbeeld ook of het [vaststaat](#een-bronobject-als-voorbeeld-gebruiken).
 
 ### Nagaan waarom iets ontbreekt
 
-Met **Controleren** wijs je één bronobject in de geopende tekening aan. Je ziet waarom het wel of niet
-in de gekozen legenda wordt opgenomen. Denk aan een uitgeschakelde xref, status,
-hoofdgroep, objectsoort of een eerder uitgesloten regel.
+Kies **Bronnen → Object controleren** en klik op een bronobject in de
+tekening. De melding geeft aan waarom het object wel of niet meetelt.
+Controleer bijvoorbeeld de xref, status, hoofdgroep, objectsoort of een
+eerdere uitsluiting. Je kunt ook `NLCSLEGENDAWAAROM` typen.
 
-**Broncontrole** geeft een doorzoekbare lijst. Daarin staan ook verborgen of
-niet-plottende objecten, objecten buiten de kaart en onbekende lagen. Gebruik
-deze lijst ook als je losse DWG's gebruikt en de bronobjecten in je
-werkbestand niet kunt aanwijzen.
+### Broncontrole
+
+Kies **Bronnen → Broncontrole** voor een lijst met wijzigingen en meldingen
+bij de gekozen legenda. Zoek op omschrijving, bronlaag, objectsoort of reden.
+Dit werkt ook voor losse DWG’s waarvan je de objecten hier niet kunt aanklikken.
+
+- **Niet opgenomen** kan wijzen op een uitgeschakelde objectsoort, een
+  niet-plottende laag of een object buiten het kaartvenster.
+- **Niet gekoppeld** betekent dat de plug-in voor deze objecten geen regel
+  heeft gevonden. Controleer de laag en kies zo nodig [Eigen lagen](#eigen-regels-en-eigen-lagen).
+- Wijkt een voorbeeld af van de kaart, controleer dan de [laagweergave](#kleuren-en-stijlen-van-de-kaart-volgen).
+
+De controle verandert de tekening niet. Sluit de lijst en kies **Bijwerken**
+om wijzigingen door te voeren.
 
 ## De inhoud samenstellen
 
 ### Regels kiezen en zoeken
 
-Open **Samenstellen**. Het tabblad **Tekening** bevat de gevonden bronregels.
-Onder **Eigen regels** staan de regels die je zelf hebt toegevoegd. De keuzes
-gelden alleen voor de legenda die je bewerkt.
-
-Je kunt zoeken op elk deel van een omschrijving of laagnaam, ook binnen een
-xref-naam. Je hoeft voor een gewone zoekopdracht geen sterretjes te typen.
+Open **Samenstellen**. Onder **Tekening** staan de gevonden regels. Onder
+**Eigen regels** staan je aanvullingen. Vink aan wat er in deze legenda hoort.
 
 | Zoekopdracht | Resultaat |
 | --- | --- |
-| `asfalt` | Regels waarin asfalt voorkomt, ook midden in de naam. |
-| `fiets asfalt` | Regels waarin beide woorden voorkomen, ongeacht hun volgorde. |
-| `*asfalt*fiets*` | Regels waarin asfalt vóór fiets voorkomt. |
+| `asfalt` | Asfalt ergens in de omschrijving of laagnaam, ook in de xref-naam. |
+| `fiets asfalt` | Beide woorden in willekeurige volgorde. |
+| `*asfalt*fiets*` | Asfalt vóór fiets. |
 
-**Resultaten opnemen** en **Resultaten uitsluiten** werken op de zichtbare
-zoekresultaten. Kleurvarianten staan apart in de lijst en houden hun eigen keuze.
+Met **Resultaten opnemen** en **Resultaten uitsluiten** pas je alle zichtbare
+zoekresultaten tegelijk aan. Kleurvarianten kun je afzonderlijk kiezen.
 
 ![Samenstellen met een zoekfilter](samenstellen.png)
 
-Lijnen, vlakcontouren, arceringen, vlakvullingen en symbolen worden als afzonderlijke
-soorten voorbeelden behandeld. Onder **Bronnen en inhoud → Elementsoorten** kun
-je ze aan- of uitzetten. Standaard staan ze allemaal aan.
+Onder **Bronnen en inhoud → Elementsoorten** zet je lijnen, vlakcontouren,
+arceringen, vlakvullingen en symbolen afzonderlijk aan of uit. Standaard staan
+alle vijf aan.
 
 ### Objecten aanklikken om regels uit te sluiten
 
-1. Kies **Samenstellen → In tekening uitsluiten** of typ `NLCSLEGENDAUITVINKEN`.
-2. Klik de ongewenste objecten achter elkaar aan. Dit werkt ook binnen xrefs.
-3. Druk op Enter om de keuzes toe te passen. De legenda wordt daarna één keer bijgewerkt.
+1. Kies **Regels → Uitvinken** of **Samenstellen → In tekening uitsluiten**.
+2. Klik de ongewenste objecten aan. Dit werkt ook binnen xrefs.
+3. Druk op Enter om alle keuzes tegelijk toe te passen. Met Esc annuleer je de hele selectie.
 
-Escape annuleert de aanklikronde. De bronobjecten blijven staan. Je sluit hun
-legendaregel uit, niet alleen dat ene aangeklikte exemplaar. Via Samenstellen
-kun je de regel weer opnemen.
+Je sluit de volledige legendaregel uit. De aangeklikte objecten blijven in de
+tekening staan. Vink de regel in **Samenstellen** weer aan om hem terug te zetten.
 
 ### Overzicht en eigen volgorde
 
-**Overzicht** toont de regels, hoeveelheden, bronlagen en beschikbare KLIC-gegevens
-van de gekozen legenda. Lege kolommen worden waar mogelijk verborgen. Zelf
-gekozen KLIC-kolommen blijven zichtbaar.
+Open **Overzicht** voor de omschrijvingen, hoeveelheden, bronlagen en
+beschikbare KLIC-gegevens. **Vernieuwen** leest de bron opnieuw in de lijst.
+De getekende legenda verandert pas bij **Toepassen** of **Opslaan**.
 
-Met **Vernieuwen** lees je de bron opnieuw in de lijst. De getekende legenda
-verandert dan nog niet. Met **Toepassen** werk je de legenda wel bij. **Opslaan** past
-de wijzigingen toe en sluit het venster.
-
-Zo pas je de volgorde aan.
-
-1. Maak het zoekfilter leeg.
-2. Zet **Volgorde** op **Handmatig**.
-3. Selecteer een regel en verplaats die met de knoppen of met Alt+↑ en Alt+↓.
-4. Klik op **Toepassen** of **Opslaan**.
+1. Maak het zoekveld leeg en zet **Volgorde** op **Handmatig**.
+2. Selecteer een regel en verplaats die met de knoppen of met Alt+↑ en Alt+↓.
+3. Kies **Toepassen** of **Opslaan**.
 
 Tijdelijk uitgezette regels onthouden hun plaats. Nieuwe regels komen achteraan.
-Andere legenda's houden hun eigen volgorde.
 
 ![Overzicht met regels, hoeveelheden en bronlagen](overzicht.png)
 
 ### Eigen regels en eigen lagen
 
-Gebruik een **eigen regel** voor een voorbeeld dat je zelf in de legenda wilt
-zetten, ook als er geen bijbehorend bronobject is. Een eigen regel heeft geen
-gemeten bronhoeveelheid.
+**Wil je zelf een voorbeeld toevoegen?** Kies **Samenstellen → Laag toevoegen**.
+Zoek op bron, laagnaam, blok of arceerpatroon. Je kunt meerdere voorbeelden op
+dezelfde laag kiezen. Pas het type en de omschrijving aan. Zo’n eigen regel
+heeft geen gemeten hoeveelheid.
 
-Met **Laag toevoegen** in Samenstellen kies je een lokale laag of xref-laag.
-De lijst toont de bron, laagnaam en het blok of arceringspatroon apart. Je kunt
-op die gegevens zoeken en meerdere voorbeelden op dezelfde laag apart kiezen.
-De voorgestelde omschrijving en het type kun je aanpassen.
+Met `NLCSLEGENDATOEVOEGEN` kun je ook een object aanklikken, **Lijst** kiezen
+of met **Typen** een laagnaam invoeren. Gebruik voor xref-lagen de lijst.
 
-Wil je echte objecten op een niet-NLCS-laag laten meetellen, gebruik dan **Eigen
-lagen** in de instellingen. Kies de laag en het type. Geef aan of je lengte,
-aantal of oppervlak wilt meten. Kies ook de bron. Dat kan alleen de hoofdtekening zijn,
-één specifieke xref of elke bron die voor deze legenda is ingeschakeld.
+**Wil je objecten op een afwijkende laag laten meetellen?** Kies **Lokale
+instellingen → Bronnen en inhoud → Eigen lagen**. Kies de laag en het type
+en geef aan of je lengte, aantal of oppervlakte wilt meten. De regel verschijnt
+zodra de plug-in passende objecten vindt.
 
-Met **Laag kiezen** worden bron, type en blok overgenomen. Je kunt ook een
-volledige naam zoals `ONDERGROND|laag` plakken. De bronkoppeling wordt dan ingevuld.
-Een eigen laag verschijnt pas in de legenda als er passende bronobjecten zijn.
-Gelijknamige lagen in de hoofdtekening en een xref blijven via hun bron herkenbaar.
+Kies als bron de hoofdtekening, één xref of elke ingeschakelde bron. Met
+**Laag kiezen** neem je bron, type en blok over. Je kunt ook een naam als
+`ONDERGROND|laag` plakken. Zo blijven gelijknamige lagen van verschillende
+bronnen uit elkaar.
 
 ### Een getekende regel overnemen
 
-Met **Regel overnemen** maak je een bestaande, handmatig getekende regel onderdeel
-van een beheerde legenda. Dit kan ook met een eigen hoogtevoorbeeld of controlesymbool.
+Neem een handmatig getekende regel over met **Regels → Regel overnemen**.
+Dat werkt ook voor een hoogtevoorbeeld of controlesymbool.
 
-1. Kies de legenda waaraan de regel moet worden toegevoegd. Kies **NieuweLegenda**
-   als er nog geen beheerde legenda is.
-2. Kies de omschrijving.
-3. Selecteer alleen de objecten die bij het voorbeeld horen.
-4. Kies de status.
+1. Kies de legenda of gebruik **NieuweLegenda**.
+2. Wijs de omschrijving aan.
+3. Selecteer alleen de objecten van het voorbeeld en kies de status.
 
-De plug-in bewaart een lokale kopie van het voorbeeld. De oude tekst en het
-geselecteerde voorbeeld worden pas vervangen als de nieuwe legenda is opgebouwd.
-De regel blijft in dezelfde modelruimte of layout en kan daarna via Samenstellen
-worden onderhouden. Een bronbestand of xref wordt niet aangepast.
+De plug-in bewaart een lokale kopie van het voorbeeld. Na het opbouwen van
+de legenda vervangt de plug-in de oude tekst en het voorbeeld. De regel blijft
+in dezelfde modelruimte of layout. Pas hem later aan via **Samenstellen**.
 
 ### Blanco regels
 
-Met **Blanco regels** reserveer je lege regels, bijvoorbeeld voor een latere
-aanvulling. Elke regel begint met een leeg voorbeeldvak en de tekst `[blanco]`.
-Je kunt tekst en status aanpassen. Blanco regels hebben geen bronhoeveelheid en
-blijven bij bijwerken en heropenen bewaard.
-
-Losse geometrie die je later met de hand bijtekent, hoort daarmee nog niet bij
-de opgeslagen regel. Gebruik **Regel overnemen** als ook dat voorbeeld moet blijven.
+Kies **Bronnen en inhoud → Blanco regels** om ruimte te reserveren. Elke
+regel begint met een leeg voorbeeldvak en de tekst `[blanco]`. Je kunt de
+tekst en status aanpassen. Blanco regels blijven bij het bijwerken staan en
+hebben geen bronhoeveelheid. Wil je later getekende geometrie behouden? Gebruik
+[Regel overnemen](#een-getekende-regel-overnemen).
 
 ## Teksten en statussen
 
 ### Een omschrijving aanpassen
 
-Kies **Elementtekst** en wijs de bron of legendaregel aan. Je kunt ook
-**Overzicht → Regel aanpassen** gebruiken. De bronlaag en het bronblok hoeven
-niet te worden hernoemd. Werk een oudere legenda eerst bij als de tekstkoppeling
-nog ontbreekt. Eigen regels kun je ook via Samenstellen bewerken.
+Kies **Elementtekst** en wijs het bronobject of de legendaregel aan. Je kunt
+ook **Overzicht → Regel aanpassen** gebruiken. Bij oudere legenda’s moet je
+soms eerst **Bijwerken** kiezen om de tekstkoppeling te herstellen.
 
-Bij **Regel aanpassen** kies je voor welke objecten de omschrijving of uitsluiting geldt.
-
-| Keuze | Gebruik |
+| Bereik van een omschrijving of uitsluiting | Geldt voor |
 | --- | --- |
 | Deze variant | Alleen deze bronobjecten, ook na een kleur- of stijlwijziging. |
 | Deze bronlaag en objectsoort | Ook toekomstige objecten van die soort op dezelfde bronlaag. |
-| Dit bronsymbool op deze laag | Ook nieuwe exemplaren van hetzelfde bronblok op die laag. |
+| Dit bronsymbool op deze laag | Ook nieuwe exemplaren van het bronblok op die laag. |
 
-Een keuze voor één variant gaat vóór een bredere laagkeuze. De keuzes blijven
-per status gelden. Een uitgesloten bestaande kabel sluit daardoor niet vanzelf
-een nieuwe kabel uit. Een individuele regel weer aanvinken in Samenstellen
-maakt een uitzondering op een brede uitsluiting. Andere filters, zoals xref en
-status, blijven wel gelden.
+De keuze voor één variant gaat vóór een keuze voor de hele laag. Uitsluitingen
+gelden per status. Sluit je een bestaande kabel uit, dan blijft een nieuwe
+kabel op die laag beschikbaar. Vink een regel in **Samenstellen** weer aan om
+een uitzondering te maken. Filters voor xrefs en statussen blijven gelden.
 
 ![Regel aanpassen met een eigen omschrijving en toepassingsbereik](regel-aanpassen.png)
 
-De plug-in gebruikt eerst je eigen omschrijving. Daarna zoekt ze naar een gevuld
-KLIC-attribuut `OMSCHRIJVING`, een bruikbare laagbeschrijving, een herkende
-BGT-bloknaam en een omschrijving in de ingebouwde catalogus. Als die ontbreken,
-wordt de laagnaam zo leesbaar mogelijk gemaakt. Technische labels zoals
-`NLCS-basis` worden niet als objectomschrijving gebruikt. Zelf ingevulde teksten
-blijven behouden.
+### Omschrijvingen bewerken
 
-Via **Omschrijvingen** kun je meerdere teksten in een tabel aanpassen. Deze
-teksten horen bij de gekozen legenda. Voor volgende legenda's pas je de
-omschrijvingen in **Globale standaard** aan.
+Met **Tekst en lagen → Omschrijvingen** wijzig je meerdere teksten in een tabel.
+Dat geldt alleen voor de gekozen legenda. Gebruik **Globale standaard → Teksten →
+Omschrijvingen** voor nieuwe legenda’s. Voor meerdere bladen kun je ook
+[projectomschrijvingen delen](#projectomschrijvingen-delen).
+
+Je eigen omschrijving heeft voorrang. Anders kijkt de plug-in naar het KLIC-attribuut
+`OMSCHRIJVING`, een bruikbare laagbeschrijving, een herkende BGT-bloknaam en
+de ingebouwde catalogus. Als die geen tekst opleveren, maakt de plug-in de
+laagnaam leesbaar en laat technische labels als `NLCS-basis` weg.
+
+### Een laag hernoemen
+
+**Laagnaam** wijzigt de [NLCS-laagnaam](NLCS-conventies.md) in de tekening
+zelf. Wil je alleen de tekst in de legenda aanpassen, kies dan **Elementtekst**.
+
+1. Kies **Tekst en lagen → Laagnaam** en selecteer de lokale NLCS-laag.
+2. Pas de onderdelen van de naam aan. Controleer hoeveel objecten op de laag staan.
+3. Bestaat de nieuwe naam al? Bevestig het samenvoegen alleen als de objecten
+   naar die bestaande laag mogen en de oude laag mag verdwijnen.
+
+Xref-afhankelijke lagen kun je hier niet hernoemen. Met `U` draai je de laatste
+bewerking terug.
 
 ### Statussen
 
-De vaste statussen zijn Nieuw, Bestaand, Vervallen, Tijdelijk en Revisie. De
-standaardkoppen zijn **Nieuwe situatie:**, **Bestaande situatie:**,
-**Vervallen situatie:**, **Tijdelijke situatie:** en **Revisie**.
-Je kunt de kopteksten aanpassen in de instellingen.
+Onder **Bronnen en inhoud** kies je welke statussen meetellen. Voor Nieuw,
+Bestaand, Vervallen, Tijdelijk en Revisie kun je de kopteksten zelf aanpassen.
 
-Via **Statussen** maak je eigen statussen en wijs je daar regels aan toe.
-Automatische regels kies je door bronobjecten aan te wijzen. Handmatige regels
-kies je uit een lijst. Een toegewezen regel verschijnt onder de eigen status,
-ook als de oorspronkelijke status is uitgeschakeld.
+Met **Regels → Statussen** maak je eigen statussen. Wijs voor automatische
+regels de bronobjecten aan. Kies handmatige regels uit de lijst. De toegewezen
+regels verschijnen onder de eigen status, ook als de oorspronkelijke status uitstaat.
 
 Laat **Gelijke statussen samenvoegen** uit als nieuwe en bestaande onderdelen
-afzonderlijk moeten blijven. De werking staat bij [Regels samenvoegen](#regels-samenvoegen).
+afzonderlijk moeten blijven.
 
 ## Regels samenvoegen
 
 ### Wat betekent een vinkje?
 
-Vink bij **Lokale instellingen → Samenvoegen** de verschillen aan die de
-plug-in bij het vergelijken van regels mag negeren.
+Vink onder **Lokale instellingen → Samenvoegen** aan welke verschillen je wilt
+negeren. Met een vinkje bij **Diameters** kunnen leidingen van 200 en 300
+één regel vormen als de andere eigenschappen overeenkomen.
 
-Met **Diameters samenvoegen** kunnen bijvoorbeeld een leiding van 200 en een
-leiding van 300 één legendaregel worden. Daarvoor moeten de overige eigenschappen
-nog wel overeenkomen. Een verschil in kleur wordt niet door dat vinkje genegeerd.
+Laat **Soorten** uit als gas en water elk een eigen regel moeten
+houden. Verschillende kleuren, disciplines, hoofdgroepen en voorbeeldtypen
+blijven bij automatisch samenvoegen apart.
 
-**Soorten samenvoegen** zou ook het verschil tussen bijvoorbeeld gas en water
-negeren. Die optie staat daarom standaard uit. Je hoeft deze niet aan te zetten
-om leidingen van dezelfde soort bij elkaar te houden.
-
-| Samenvoegkeuze | KLIC, standaard | Overige lagen, standaard |
+| Verschil | KLIC, standaard | Overige lagen, standaard |
 | --- | --- | --- |
-| Soorten | Uit | Uit |
-| Spanning/druk, uitvoering en volgnummer | Aan | Uit |
-| Diameters en materialen | Aan | Uit |
-| Netbeheerders | Aan | Uit |
+| Soort | Uit | Uit |
+| Spanning of druk, uitvoering en volgnummer | Aan | Uit |
+| Diameter en materiaal | Aan | Uit |
+| Netbeheerder | Aan | Niet van toepassing |
 
-Deze beginwaarden gelden voor nieuwe instellingen. Bestaande legenda's bewaren
-hun lokale keuzes. Oude globale profielen zonder deze keuzes krijgen de
-beginwaarden eenmalig mee. Daarna blijven ook bewust uitgezette opties behouden.
-
-KLIC en overige lagen hebben ieder hun eigen instellingen. KLIC-rioollagen onder
-hoofdgroep RI worden als KLIC behandeld wanneer ze KLIC-objectgegevens hebben of
-uit een bron met KLIC in de naam komen. Discipline en hoofdgroep blijven grenzen
-voor het automatisch samenvoegen.
+Elke legenda bewaart haar eigen keuzes. Een rioollaag uit hoofdgroep RI valt
+onder KLIC als het object KLIC-gegevens bevat of als de bronnaam KLIC bevat.
 
 ![Samenvoegkeuzes voor KLIC en overige lagen](samenvoegen.png)
 
 ### Keuzes per voorbeeldtype
 
-Kies bij **Voorbeeldtype** eerst **Alle typen (standaard)** of een afzonderlijk
-type, zoals Lijnen. Zo kun je diameters bij lijnen samenvoegen en bij symbolen
-apart houden. Een type zonder eigen keuzes volgt de standaard.
+Kies bij **Voorbeeldtype** de standaard voor alle typen of kies bijvoorbeeld
+**Lijnen**. Zo kun je diameters bij lijnen samenvoegen en bij symbolen apart
+houden. Met **KLIC: standaardkeuzes** of **Overige lagen: standaardkeuzes**
+volgt het gekozen type weer de standaard van die groep.
 
-**KLIC: standaardkeuzes** en **Overige lagen: standaardkeuzes** heffen de afwijking
-voor het gekozen type op. De twee groepen blijven onafhankelijk van elkaar.
+Onder **Samenvoegen → Detailniveau** kun je in één keer de lijnregels voor KLIC en overige
+lagen instellen. Dit geldt ook voor vlakcontouren.
 
-Onder de eigenschappen staan keuzes voor het uiterlijk. Die gelden voor KLIC
-én overige lagen en staan standaard uit.
+- **Compacte lijnregels** combineert diameter, materiaal en volgnummer en zet
+  **Samengevoegde waarden tonen** uit.
+- **Gedetailleerde lijnregels** houdt de drie eigenschappen apart en zet het
+  tonen van waarden weer aan.
 
-| Keuze | Welk verschil wordt genegeerd? | Wat blijft onderscheiden? |
+Beide houden soorten en statussen apart. De keuze om waarden te tonen geldt
+voor alle typen, ook als je alleen de lijnregels hebt aangepast.
+
+De opties voor het uiterlijk gelden voor KLIC én overige lagen en staan
+standaard uit.
+
+| Samenvoegen op | Wat mag verschillen? | Wat blijft apart? |
 | --- | --- | --- |
-| Lijnschalen | De herhalingsafstand van hetzelfde lijnpatroon. | Kleur, lijndikte en lijnbreedte. |
-| Arceerschalen en arceerhoeken | Schaal en hoek van hetzelfde patroon. Bij een gebruikersarcering gaat het om de lijnafstand. | Patroon, kleur, achtergrondkleur en transparantie. |
-| Verschillende groottes samenvoegen | Een gelijkmatig vergrote of verkleinde versie van dezelfde symboolvorm. | Andere vormen, spiegeling en vervorming. |
-| Verschillende draairichtingen samenvoegen | De rotatie van het symbool in het tekeningvlak. | Andere vormen en spiegeling. |
-| Verschillende attribuutteksten samenvoegen | Wisselende teksten in blokattributen, zoals nummers. | De symboolvorm en overige weergaveverschillen. |
-
-Kleurverschillen blijven bij automatisch samenvoegen apart. Ook lijnen,
-vlakcontouren, arceringen, vlakvullingen en symbolen houden elk hun eigen regels.
-Wil je een groot symbool verkleinen, kies dan **Opmaak → Symbolen →
-Passend maken in het voorbeeldvak**.
+| Lijnschaal | Herhalingsafstand van hetzelfde lijnpatroon | Kleur, lijndikte, lijnbreedte |
+| Arceerschaal of -hoek | Schaal of hoek van hetzelfde patroon, lijnafstand van een gebruikersarcering | Patroon, kleur, achtergrondkleur, transparantie |
+| Grootte | Gelijkmatig vergrote of verkleinde symboolvorm | Andere vorm, spiegeling, vervorming |
+| Draairichting | Rotatie in het tekeningvlak | Andere vorm, spiegeling |
+| Attribuuttekst | Wisselende blokattributen zoals nummers | Symboolvorm en overige weergaveverschillen |
 
 ### Diameters, materialen en netbeheerders
 
-**Diameters samenvoegen** werkt met diameters in laagnamen en in KLIC-objectgegevens.
-Voorbeelden zijn `VRIJVERVAL_200`, `DN200`, `DN_200` en `Ø200`. Maten met mm, cm of m
-worden ook herkend. Een los getal telt alleen bij bekende leidingsoorten als
-diameter. Een aanduiding zoals `DATA2` is geen diameter.
+De plug-in leest diameters en materialen uit de laagnaam en KLIC-gegevens.
+Een tweede instelling in het KLIC-venster is daarvoor overbodig.
 
-**Materialen samenvoegen** herkent onder meer PVC, PE, beton en staal in de
-laagnaam en leest materiaal uit KLIC-objectgegevens. Onbekende materiaalnamen
-worden niet geraden. Er is voor diameter of materiaal geen tweede instelling
-nodig in het KLIC-venster. Een oudere keuze voor afzonderlijke materialen wordt
-overgenomen bij Samenvoegen.
-
-Een netbeheerder wordt uit KLIC-gegevens gelezen. Daarmee kan ook een beheerder
-achter in een laagnaam worden herkend, ondanks andere punten of spaties.
-Zonder die gegevens wordt geen beheerder uit een volgnummer of laagnaam afgeleid.
+- **Diameter** herkent onder meer `VRIJVERVAL_200`, `DN200`, `DN_200`,
+  `Ø200` en maten in mm, cm of m. Een los getal telt alleen bij bekende
+  leidingsoorten mee. De 2 in `DATA2` is dus geen diameter.
+- **Materiaal** herkent onder meer PVC, PE, beton en staal. Een oudere keuze
+  voor afzonderlijke materialen verhuist naar **Samenvoegen**.
+- **Netbeheerder** komt uit KLIC-gegevens. Daarmee herkent de plug-in ook
+  een beheerder achter in een laagnaam, ondanks afwijkende punten of spaties.
+  Alleen een volgnummer of laagnaam is onvoldoende.
 
 ### De samengevoegde waarden in de tekst
 
-**Samengevoegde waarden tonen** staat standaard aan. Daardoor kan de lezer nog
-zien welke varianten achter één regel zitten.
+Met **Samengevoegde waarden tonen** bepaal je hoe de regel op het blad staat.
 
-| Afzonderlijke regels | Waarden tonen aan | Waarden tonen uit |
+| Afzonderlijke regels | Aan, standaard | Uit |
 | --- | --- | --- |
 | Leiding 200 en Leiding 300 | Leiding (200, 300) | Leiding |
 | Leiding Dorp en Leiding Stad | Leiding (Dorp, Stad) | Leiding |
 
-Ook materiaal-, lijnschaal- en arceerverschillen kunnen in de tekst worden vermeld,
-bijvoorbeeld **Leiding (lijnschaal 1 / 2)**. De bronobjecten, hoeveelheden en
-detailgegevens blijven bewaard, ook als je de waarden niet in de omschrijving toont.
+Ook materiaal, lijnschalen en arceerverschillen kunnen erbij staan, bijvoorbeeld
+**Leiding (lijnschaal 1 / 2)**. Bronobjecten, hoeveelheden en detailgegevens
+blijven in beide gevallen beschikbaar.
 
 ### Zelf regels samenvoegen
 
-Gebruik handmatig samenvoegen als jij bepaalt dat verschillende voorbeelden
-één regel mogen worden. Dat kan bijvoorbeeld bij twee boomsymbolen die niet
-precies dezelfde vorm hebben.
+Wil je twee verschillende boomsymbolen als één regel tonen?
 
 1. Selecteer in **Overzicht** meerdere regels met Ctrl of Shift.
 2. Kies **Samenvoegen…**.
-3. Kies het **hoofdobject**. De groep gebruikt daarvan de kleur, lijn en het symbool.
+3. Kies het **hoofdobject** voor de kleur, lijn of het symbool.
 4. Controleer de omschrijving en pas de wijziging toe.
 
-De voorgestelde titel gebruikt het gemeenschappelijke deel van de omschrijvingen.
-Ontbreekt dat, dan blijft de titel van het hoofdobject staan. Handmatig samenvoegen
-kan ook verschillende kleuren combineren. Hoeveelheden met dezelfde eenheid
-worden opgeteld. Blanco regels en regels met verschillende eenheden kun je niet
-op deze manier samenvoegen.
+Het voorstel bevat het gemeenschappelijke deel van de omschrijvingen. Als dat
+ontbreekt, blijft de titel van het hoofdobject staan. Je kunt verschillende
+kleuren combineren. De plug-in telt hoeveelheden met dezelfde eenheid op.
+Blanco regels en regels met verschillende eenheden kun je niet samenvoegen.
 
-**Samenvoeging opheffen** brengt de losse regels terug. Hef een bestaande groep
-eerst op voordat je een andere groep maakt. Als het hoofdobject uit de bron
-verdwijnt, worden de overgebleven regels weer afzonderlijk weergegeven.
-Eigen en blanco regels vallen buiten automatisch samenvoegen.
+Gebruik **Samenvoeging opheffen** voordat je een andere groep maakt. Verdwijnt
+het hoofdobject, dan verschijnen de overige regels weer afzonderlijk. Eigen
+en blanco regels vallen buiten automatisch samenvoegen.
 
 ### Bomen, putten en statussen
 
-De kolom **Variant** helpt verklaren waarom symbolen zijn gesplitst. Je ziet er
-onder meer bronblok, grootte, draairichting en weergave. Een expliciete boomklasse
-zoals `SGR-BOOM_2E GROOTTE` krijgt de tekst **Boom 2e grootte**. Een volgnummer
-zoals `_01` wordt niet als grootteklasse uitgelegd.
+De kolom **Variant** in **Overzicht** laat zien waarom symbolen apart staan.
+Kijk naar het bronblok, de grootte, de draairichting en het uiterlijk.
 
-**Putten zonder afzonderlijke putnummers** staat standaard aan onder **Bijwerken**
-in de instellingen. Bekende nummerattributen zoals `PUTNUMMER`, `PUTNR` en `PUT_ID`
-maken dan geen aparte regels en worden niet in het voorbeeld getekend. Puttypen
-en statussen blijven behouden. Een putnummer dat als gewone geometrie in een
-blok staat, wordt niet verwijderd. Gebruik daarvoor een eigen voorbeeld zonder nummer.
-
-**Gelijke statussen samenvoegen** staat standaard uit. Zet je dit aan, dan kunnen
-gelijke regels uit verschillende statussen worden gecombineerd. Hun voorbeelden
-moeten er volledig hetzelfde uitzien. Bij al samengevoegde regels geldt dat voor
-alle oorspronkelijke weergaven. Laat de optie uit als bijvoorbeeld nieuwe en
-bestaande kabels altijd hun eigen regel moeten houden.
+- **Bomen** krijgen bij `SGR-BOOM_2E GROOTTE` de tekst *Boom 2e grootte*.
+  Een volgnummer als `_01` is geen grootteklasse.
+- **Putten zonder afzonderlijke putnummers** staat standaard aan bij **Bronnen
+  en inhoud → Bijwerken**. Nummers uit `PUTNUMMER`, `PUTNR` en `PUT_ID`
+  verdwijnen uit het voorbeeld en leveren geen aparte regels op. Puttypen en
+  statussen blijven behouden. Is het nummer als geometrie getekend, gebruik
+  dan een eigen voorbeeld zonder nummer.
+- **Gelijke statussen samenvoegen** staat standaard uit. Zet je dit aan, dan
+  kunnen gelijke regels voor bestaande en nieuwe kabels één regel worden.
+  Alle oorspronkelijke voorbeelden moeten daarvoor hetzelfde uiterlijk hebben.
 
 ## Schaal en opmaak
 
 ### Papiermaten en modelruimte
 
-Nieuwe legenda's beginnen met de maatvoering van de TAUW-template. De legenda
-rekent papiermaten om naar modelruimte in meters. Bij 1:500 wordt een tekst van
-2,5 mm op papier bijvoorbeeld 1,25 m hoog in modelruimte. Dat is dus niet de
-hoogte die je op het geplotte blad ziet.
+Vul onder **Lokale instellingen → Legenda** dezelfde schaal in als in het
+legendavenster. Een gekoppeld venster volgt schaalwijzigingen automatisch.
 
-Stel de schaal in onder **Lokale instellingen → Legenda**. Gebruik voor een
-legenda in modelruimte dezelfde schaal als het legendavenster op de layout.
-Een met de plug-in gekoppeld legendavenster volgt een schaalwijziging automatisch.
+De papiermaten volgen de TAUW-template. Bij 1:500 is een tekst van 2,5 mm
+op papier 1,25 m hoog in modelruimte. Omschrijvingen en statuskoppen zijn
+standaard 2,5 mm hoog, de titel 5 mm. Onder **Maten** pas je de papiermaten
+aan. Zie [Maatvoering](template-maatvoering.md) voor de overige afmetingen.
 
-Standaard zijn omschrijvingen en statuskoppen 2,5 mm hoog op papier. De titel is
-5 mm hoog. De tekststijl is `NLCS-ISO`, met lettertype `NLCS-ISO.ttf`. Ontbreekt
-dat lettertype, installeer het via je organisatie of kies een beschikbare
-tekststijl. Alle legendatekst wordt als MText getekend. Pas de tekst via de
-plug-in aan als de wijziging na Bijwerken behouden moet blijven.
+De legenda gebruikt MText met de stijl `NLCS-ISO`. Ontbreekt `NLCS-ISO.ttf`,
+vraag dan je organisatie naar het lettertype of kies een beschikbare tekststijl.
 
-Met **Lokale instellingen → Legenda → Templateopmaak herstellen** zet je de
-templateopmaak terug. Daarbij worden ook extra hoeveelheden en de totaalregel
-uitgezet. Eigen teksten, schaal, handmatige volgorde en bronkeuzes blijven
-behouden. Dit is iets anders dan **Resetten**, dat ook je samenstelling en
-overige lokale instellingen vervangt.
-
-Eigen maten blijven normaal bewaard. Alleen herkenbare oude globale
-standaardmaten worden bij het lezen omgezet naar de TAUW-maatvoering.
-De exacte maten en uitzonderingen staan in [Maatvoering](template-maatvoering.md).
+| Wat wil je herstellen? | Kies |
+| --- | --- |
+| Alleen de opmaak | **Lokale instellingen → Legenda → Templateopmaak herstellen**. Extra hoeveelheden en de totaalregel gaan uit. Eigen teksten, schaal, volgorde en bronnen blijven staan. |
+| Ook de samenstelling en lokale instellingen | [Resetten](#opnieuw-beginnen-met-resetten). Hiermee vervallen ook je eigen keuzes. |
 
 ### Symbolen en voorbeeldvakken
 
-Symbolen staan in de legenda zoals ze in hun blokdefinitie zijn getekend. Een
-gedraaide plaatsing op de situatie, ook binnen een gedraaide xref, draait het
-legendavoorbeeld dus niet mee. Grootte en spiegeling blijven behouden, ook als de xref in X- en Y-richting verschillend is geschaald.
+Een gedraaid symbool op de situatietekening staat in de legenda zoals het in
+de blokdefinitie is getekend. Dat geldt ook binnen gedraaide xrefs. Grootte
+en spiegeling blijven behouden, ook bij verschillende schalen voor X en Y.
 
-Doorsnedesymbolen houden hun stand uit de bron. De plug-in herkent de laagcode
+Doorsnedesymbolen houden hun stand uit de bron. De plug-in herkent laagcode
 `SD` en de blokopties `D`, `SOD`, `DMM` en `SODMM`. Ook gekantelde 3D-symbolen,
-Civil 3D-profielvoorbeelden en bewust vastgezette of overgenomen voorbeelden
-houden hun gekozen stand.
+Civil 3D-profielvoorbeelden en vastgezette of overgenomen voorbeelden houden
+hun eigen stand.
 
-**Verschillende draairichtingen samenvoegen** bepaalt nog steeds of gedraaide
-bronobjecten één regel vormen. De stand van het legendavoorbeeld staat los van
-die keuze. Zo veranderen bestaande uitsluitingen en bronkoppelingen niet.
+**Verschillende draairichtingen samenvoegen** bepaalt of gedraaide objecten
+één regel vormen. Het vinkje verandert de stand van het voorbeeld niet.
 
-Symbolen behouden standaard hun maat uit het model. Een expliciete NLCS-schaalvariant
-wordt omgerekend naar de gekozen legendaschaal. Grote symbolen krijgen meer
-ruimte in hun rij en kolom.
+Standaard behouden symbolen hun modelmaat. Bij een NLCS-schaalvariant rekent
+de plug-in het symbool om naar de legendaschaal. Grote symbolen krijgen meer
+ruimte. Kies **Opmaak → Symbolen → Passend maken in het voorbeeldvak** om
+symbolen evenredig te verkleinen of vergroten. Een zelf gekozen templatevoorbeeld
+houdt zijn eigen opmaak.
 
-Zet **Opmaak → Symbolen → Passend maken in het voorbeeldvak** aan als je symbolen
-evenredig wilt verkleinen of vergroten tot het ingestelde vak. Een bewust gekozen
-templatevoorbeeld houdt zijn eigen opmaak.
+Gelijkvormige blokken kun je samenvoegen, ook als de bloknamen verschillen.
+Is alleen de buitencontour groter, gebruik dan [handmatig samenvoegen](#zelf-regels-samenvoegen).
 
-Gelijke vormen met verschillende groottes kunnen worden samengevoegd. Dat werkt
-ook bij afzonderlijke blokdefinities met dezelfde vorm. Een symbool waarvan alleen
-de buitencontour groter is, terwijl de rest niet meeschaalt, is een andere vorm.
-Gebruik daarvoor zo nodig handmatig samenvoegen met een gekozen hoofdobject.
-
-De hulpkaders rond voorbeelden zijn in modelruimte zichtbaar en worden niet
-geplot. Een buitenkader staat standaard uit. Met **Lichte voorbeelden omranden
-bij plotten** geef je bijna witte voorbeelden een dunne plotbare rand op een
-eigen legendalaag.
+De hulpkaders zie je alleen in modelruimte. Een buitenkader staat standaard uit.
+Met **Lichte voorbeelden omranden bij plotten** krijgen bijna witte voorbeelden
+een dunne plotbare rand op een eigen laag.
 
 ### Kolommen en beschikbare ruimte
 
-De maximale hoogte onder **Kolommen** geldt voor de hele legenda. Lange teksten,
-symbolen, koppen, opmerkingen, schaalbalk en een eventueel kader tellen allemaal
-mee. Ook het maximumaantal regels per kolom blijft gelden. Past één regel niet,
-vergroot dan de hoogte of zet die op `0` om deze hoogtebeperking uit te schakelen.
+De maximale hoogte onder **Opmaak → Kolommen** geldt voor de hele legenda.
+Ook koppen, lange teksten, grote symbolen, opmerkingen, schaalbalk en kader
+tellen mee. Past één regel al niet, verhoog dan de limiet of vul `0` in.
+Het maximumaantal regels per kolom blijft gelden.
 
-**Kolommen balanceren** verdeelt de inhoud op basis van de werkelijke hoogte.
-Met **Statusgroep bijeenhouden als die in één kolom past** begint zo'n groep
-zo nodig in de volgende kolom. Een grotere groep loopt door met een herhaalde
-kop. Een kop blijft altijd bij een regel staan.
+**Kolommen balanceren** verdeelt de regels op basis van hun hoogte. Kies
+**Statusgroep bijeenhouden als die in één kolom past** om zo nodig een
+nieuwe kolom te beginnen. Bij grotere groepen herhaalt de kop zich. Een kop
+blijft bij de eerste regel.
 
-**Binnen het bestaande legendavenster blijven** staat standaard aan. Bij een
-gekoppeld venster zoekt de plug-in een indeling binnen de bestaande ruimte.
-Plaats, venstergrootte, plotschaal en teksthoogte blijven behouden. Past de inhoud
-niet leesbaar, dan wordt de update niet doorgevoerd en krijg je een melding.
-Pas dan de beschikbare ruimte of inhoud aan. Zonder gekoppeld legendavenster
-geldt de ingestelde opmaak.
+**Binnen het bestaande legendavenster blijven** staat standaard aan. De plug-in
+behoudt positie, afmetingen, plotschaal en teksthoogte. Past de inhoud niet
+leesbaar in het gekoppelde venster, dan blijft de vorige legenda staan.
+Maak meer ruimte op het blad of [pas de inhoud aan](#de-inhoud-samenstellen).
 
 ### Opmerkingen en schaalbalk
 
-Onder de legenda staan standaard tekeningnotities, een schaalbalk en de schaaltekst.
-Je kunt deze onderdelen aanpassen of uitzetten.
+Open **Teksten → Opmerkingen** en kies de tekeningnotities, de KLIC-waarschuwing,
+beide of eigen tekst. Kies **Tekst overnemen** en pas de tekst aan je project aan.
+De standaardteksten komen uit de TAUW-template.
 
-In **Opmerkingen** kies je tekeningnotities, de KLIC-waarschuwing, beide samen of
-eigen tekst. Klik op **Tekst overnemen** en pas de tekst daarna aan je tekening
-aan. De algemene teksten komen uit de TAUW-template. Projectspecifieke
-beplantingslijsten zijn geen algemene standaardtekst.
+De kop *Opmerkingen* volgt de kleur van laag `X-XX-AL-LEGENDA-T50`, standaard
+ACI 130. Een andere laagkleur in de Layer Manager blijft bij bijwerken behouden.
 
-De kop Opmerkingen volgt de laag **X-XX-AL-LEGENDA-T50**, standaard kleur ACI 130
-zoals in de template. Een eigen laagkleur via de Layer Manager blijft bij
-bijwerken behouden.
-
-De standaard schaalbalk is 40 mm breed op papier. Hij bestaat uit vier segmenten
-van 10 mm met afwisselende halve vullingen. De maten en teksten stel je in onder
-**Schaalbalk**.
+Onder **Schaalbalk** kies je het aantal segmenten, de meters per segment
+(`0` voor automatisch) en de hoogte in mm. De standaardbalk is 40 mm breed
+op papier en heeft vier segmenten van 10 mm met afwisselende halve vullingen.
 
 ## Voorbeelden kiezen en koppelen
 
@@ -729,10 +649,8 @@ het voorbeeld en verandert niet het brongebied van de hele legenda.
 ![Een bronvoorbeeld koppelen en een eigen omschrijving invullen](gekoppeld-voorbeeld.png)
 
 Je kunt deze keuzes later wijzigen via **Overzicht → Regel aanpassen**.
-Een eigen regel zonder bronkoppeling blijft een eigen voorbeeld. De plug-in
-kiest niet zelf een bron op basis van alleen de omschrijving. Koppel die regel
-eenmalig als je wilt dat het voorbeeld de bron volgt. Een legenda met alleen
-eigen regels zonder bronkoppeling hoort geen melding over ontbrekende bronobjecten te geven.
+Bij een eigen regel zonder koppeling blijft het eigen voorbeeld staan.
+Koppel de bron eenmalig als je wilt dat het voorbeeld die bron volgt.
 
 ### Voorbeelden uit Civil 3D-profielen
 
@@ -763,7 +681,7 @@ bewaard en zijn na heropenen ook zonder de bibliotheek beschikbaar. Voor een
 nieuw voorbeeld heb je het bibliotheekbestand wel nodig.
 
 Als de bibliotheek is gewijzigd, gebruikt Toepassen of Bijwerken de nieuwe
-versie van het gekozen voorbeeld. Andere legenda's veranderen pas wanneer je
+versie van het gekozen voorbeeld. Andere legenda’s veranderen pas wanneer je
 die zelf bijwerkt. Blokken en stijlen van het voorbeeld blijven gescheiden
 van gelijknamige onderdelen in de tekening.
 
@@ -783,7 +701,10 @@ Een selectielegenda blijft dezelfde bronselectie gebruiken.
 Vooraf zie je welke regels worden toegevoegd, verdwijnen, splitsen of
 samengaan. Ook gewijzigde voorbeelden en bronmeldingen staan in dit overzicht.
 Controleer de wijzigingen voordat je doorgaat. Annuleren laat de vorige legenda
-staan. Bij Alles bijwerken verschijnt deze controle ook.
+staan. Bij **Alles bijwerken** verschijnt deze controle ook.
+
+Zijn er geen verschillen, dan verschijnt alleen de melding *Geen wijzigingen
+gevonden*. Je kunt de controle alsnog uitvoeren met **Bijwerken**.
 
 ![Wijzigingen bekijken voordat de legenda wordt bijgewerkt](bijwerken.png)
 
@@ -803,17 +724,12 @@ toevoegt zijn al een bewuste keuze.
 
 ![Een vaste samenstelling met nieuwe voorstellen](vaste-samenstelling.png)
 
-Een vaste samenstelling is niet hetzelfde als een vastgezet voorbeeld. De
-samenstelling bepaalt **welke regels** erin staan. De voorbeeldkeuze bepaalt
-**of hun uiterlijk de bron volgt**.
+**Samenstelling vastzetten** bewaart de regels, koppen, omschrijvingen en
+volgorde. **Voorbeeld vastzetten** bewaart ook het uiterlijk van dat ene
+voorbeeld. Controleer de koppeling in **Overzicht**.
 
-Bewuste uitsluitingen en verborgen of niet-plottende bronlagen houden voorrang.
-Zet het vastzetten uit om de samenstelling weer automatisch te laten bepalen.
-Bij een vastgezette legenda blijven de koppen, de omschrijvingen en de volgorde
-staan. Kies je een vast voorbeeld, dan blijft ook dat voorbeeld staan als de
-bron van kleur verandert. In **Overzicht** kun je de bronkoppeling controleren.
-Werk je samen in één bestand, gebruik dan op alle
-werkplekken een versie die de [nieuwe opslagvorm](#opslag-en-opschonen) kan lezen.
+Bewuste uitsluitingen en verborgen of niet-plottende lagen houden voorrang.
+Zet het vastzetten uit om de inhoud weer automatisch te laten bepalen.
 
 ### Ontbrekende bronnen of onduidelijke koppelingen
 
@@ -841,7 +757,7 @@ opgeslagen. Keur bij een splitsing pas daarna eventuele extra regels goed.
 
 **Resetten** vervangt na bevestiging de lokale instellingen en samenstelling
 door de huidige globale standaard. Ook een vastgezette samenstelling wordt
-gewist. Naam, bronselectie en plaats blijven behouden. Andere legenda's
+gewist. Naam, bronselectie en plaats blijven behouden. Andere legenda’s
 veranderen niet.
 
 Gebruik Resetten dus alleen als je die eigen keuzes wilt laten vervallen.
@@ -892,23 +808,23 @@ voor kaart en schaalbalk blijft afzonderlijk bewaard.
 
 ### Legenda's beheren
 
-Via **Legenda's** op het lint open je het beheer. Je kunt legenda's bijwerken,
+Via **Legenda’s** op het lint open je het beheer. Je kunt legenda’s bijwerken,
 hernoemen, opzoeken, verwijderen en dupliceren. Elke legenda heeft haar eigen
 bronselectie en instellingen.
 
 In het beheer kun je ook de bronselectie wijzigen, instellingen van een andere
 legenda overnemen of de opzet als globale standaard bewaren. Een lokale
-instellingswijziging bouwt die legenda opnieuw op. Gewiste legenda's tellen
+instellingswijziging bouwt die legenda opnieuw op. Gewiste legenda’s tellen
 niet mee bij het kiezen. Na Undo zijn ze weer beschikbaar.
 
-**Legenda's → Opschonen** verwijdert lege registraties van gewiste legenda's.
+**Legenda’s → Opschonen** verwijdert lege registraties van gewiste legenda’s.
 Een legenda met bewaarde regels, eigen inhoud of een gekoppeld venster blijft
 staan. Wil je het werkbestand kleiner maken, kies dan
 [**Opslag → Opschonen**](#opslag-en-opschonen).
 
 ### Bladen vergelijken
 
-**Bladen vergelijken** leest legenda's in andere gekozen DWG's zonder die
+**Bladen vergelijken** leest legenda’s in andere gekozen DWG’s zonder die
 bestanden te wijzigen. De vergelijking gebruikt bronlaag, objectsoort,
 symboolsoort en status. Verschillende statussen blijven afzonderlijk.
 
@@ -925,7 +841,7 @@ als niet vergeleken aangegeven.
 ### Profielen bewaren en delen
 
 Met **Profielen** bewaar je een opzet voor later. Bij Opslaan en Laden kies je
-**Legenda** voor de gekozen legenda of **Standaard** voor nieuwe legenda's.
+**Legenda** voor de gekozen legenda of **Standaard** voor nieuwe legenda’s.
 Standaard werkt ook zonder geplaatste legenda.
 
 Exporteer een profiel naar een JSON-bestand om instellingen met een collega
@@ -937,12 +853,12 @@ wilt hergebruiken.
 
 Onder **Teksten** kies je een bestand met **Projectbestand kiezen…** of maak
 je er een met **Projectbestand opslaan…**. Selecteer hetzelfde bestand bij
-andere legenda's om projectomschrijvingen te delen. Bronlagen en bloknamen
+andere legenda’s om projectomschrijvingen te delen. Bronlagen en bloknamen
 blijven gelijk.
 
 Een eigen omschrijving per variant of in de lokale omschrijvingen gaat vóór
 het projectbestand. Kies het bestand alleen in de globale standaard als het
-ook voor nieuwe legenda's moet gelden.
+ook voor nieuwe legenda’s moet gelden.
 
 Het projectbestand moet bereikbaar blijven. Bij een ontbrekend of ongeldig
 bestand wordt de oorzaak gemeld en blijft de vorige legenda staan. Neem het
@@ -965,7 +881,7 @@ Open **Overzicht → KLIC-details** of dubbelklik op een regel om de gelezen
 waarden te bekijken. Je ziet per bron en tabel de gegevens, objectnummers
 (handles), voorzorgsmaatregelen en eventuele bijlagen.
 
-Bij **KLIC-instellingen** kies je welke gegevens je waar wilt zien.
+Kies **Overzicht → KLIC-instellingen** of **Samenvoegen → Extra KLIC-velden**.
 
 | Onderdeel | Wat stel je in? |
 | --- | --- |
@@ -1006,12 +922,9 @@ broncontour en werk de legenda bij.
 | --- | --- |
 | **Exporteren** | De gekozen legenda als CSV en JSON naast de DWG. Zonder legenda wordt de hele tekening met de globale standaard gebruikt. |
 | **Exporteer lijst** in Overzicht | Alleen de zichtbare regels naar een bestand dat je zelf kiest. |
-| **Batch** | Eén uittrekstaat van de DWG's direct in een gekozen map, met de globale standaard en een kolom Tekening. |
+| **Batch** | Eén uittrekstaat van de DWG’s direct in een gekozen map, met de globale standaard en een kolom Tekening. |
 
-Batch leest de tekeningen zonder ze in een tekenvenster te openen of te wijzigen.
-Een onleesbare tekening wordt overgeslagen en gemeld.
-
-CSV gebruikt puntkomma's als kolomscheiding en UTF-8 als tekstcodering.
+CSV gebruikt puntkomma’s als kolomscheiding en UTF-8 als tekstcodering.
 De numerieke meetkolommen gebruiken een
 decimale punt. De kolom Hoeveelheid gebruikt Nederlandse getalnotatie. Kies bij
 het importeren in een spreadsheet de passende notatie.
@@ -1025,12 +938,22 @@ JSON bevat dezelfde gegevens en een lijst `bronlagen`. Een onbekend oppervlak
 blijft leeg in de numerieke CSV-kolom en is `null` in JSON. De bronmelding legt
 uit waarom. Eigen regels hebben geen gemeten bronhoeveelheid.
 
+### Een uittrekstaat van meerdere tekeningen
+
+Kies **Uitvoer → Batch** en selecteer de map met DWG’s. De plug-in leest de
+tekeningen in die map met de globale standaard. Submappen blijven buiten de
+selectie. Je vindt de gecombineerde CSV en JSON in dezelfde map onder
+`NLCS-uittrekstaat_` met datum en tijd. De kolom **Tekening** vermeldt de bron.
+
+Controleer op de opdrachtregel welke tekeningen geen regels opleverden en
+welke bestanden de plug-in niet kon lezen. De bronbestanden blijven ongewijzigd.
+
 ## Plug-in bijwerken
 
 **Bijwerken** vernieuwt een legenda. **Updates controleren** controleert de
 versie van de plug-in zelf.
 
-Open **Updates controleren** om de geïnstalleerde versie, de nieuwste stabiele
+Kies **Beheer en hulp → Updates controleren** om de geïnstalleerde versie, de nieuwste stabiele
 release en de wijzigingen te zien. Je kiest zelf of je downloadt, uitstelt of
 een versie overslaat. Hier kun je ook **Bij opstarten controleren** uitzetten.
 Die voorkeur geldt voor jouw Windows-gebruiker en staat los van de legenda-instellingen.
@@ -1041,75 +964,68 @@ opnieuw. Zie [Installeren en bijwerken](installatie.md#vanuit-de-plug-in) voor d
 
 ## Commando's
 
-De meeste functies zijn ook bereikbaar via het lint **NLCS Legenda**.
+Klik op een commando voor uitleg. In AutoCAD kun je het commando typen en
+tijdens de opdracht op F1 drukken.
 
 | Commando | Functie |
 | --- | --- |
-| `NLCSLEGENDA` | Een legenda maken van de tekening, een selectie of een blanco opzet. |
-| `NLCSLEGENDAUPDATE` | De gekozen legenda bijwerken met behoud van keuzes. |
-| `NLCSLEGENDARESET` | Na bevestiging opnieuw beginnen met de globale standaard. |
-| `NLCSLEGENDABEHEER` | Legenda's beheren, dupliceren en hun bron of instellingen wijzigen. |
-| `NLCSLEGENDAINFO` | Overzicht openen, hoeveelheden bekijken en regels ordenen. |
-| `NLCSLEGENDASAMENSTELLEN` | Regels kiezen en eigen regels toevoegen. |
-| `NLCSLEGENDAUITVINKEN` | Bronobjecten aanklikken om hun legendaregel uit te sluiten. |
-| `NLCSLEGENDATOEVOEGEN` | Een eigen regel toevoegen met een gekozen type, laag en omschrijving. |
-| `NLCSLEGENDAOVERNEMEN` | Een getekende tekst en voorbeeld als blijvende regel overnemen. |
-| `NLCSLEGENDAVASTZETTEN` | De samenstelling vastzetten en nieuwe voorstellen beoordelen. |
-| `NLCSLEGENDAVOORBEELDKOPPELEN` | Een bronobject of Civil 3D-profielonderdeel koppelen. |
-| `NLCSLEGENDAELEMENT` | Voor één object bekijken waarom het wel of niet meetelt. |
-| `NLCSLEGENDABRONCONTROLE` | Bronmeldingen en redenen voor ontbrekende regels bekijken. |
-| `NLCSLEGENDABRONBESTANDEN` | Losse DWG's kiezen of terugkeren naar de bronnen in deze tekening. |
-| `NLCSLEGENDAGEWIJZIGD` | Losse bronbestanden controleren en de betrokken legenda's bijwerken. |
-| `NLCSLEGENDAOPSLAG` | Ruimtegebruik en verwerkingstijden bekijken of ongebruikte voorbeelden opruimen. |
-| `NLCSLEGENDAPUBLICEREN` | Een lichte DWG met de zichtbare legenda's maken voor gebruik als xref. |
-| `NLCSLEGENDABRONVENSTER` | Kaartvensters als brongebied kiezen. |
-| `NLCSLEGENDAXREFS` | Per xref kiezen of die meetelt. |
-| `NLCSLEGENDAOPTIES` | Lokale instellingen van een bestaande legenda aanpassen. |
-| `NLCSLEGENDASTANDAARD` | De standaard voor nieuwe legenda's aanpassen. |
-| `NLCSLEGENDAOMSCHRIJVINGEN` | Omschrijvingen in een tabel bewerken. |
-| `NLCSLEGENDATEKST` | De tekst van een aangeklikt element aanpassen. |
-| `NLCSLEGENDASTATUS` | Eigen statussen maken en regels toewijzen. |
-| `NLCSLEGENDALAAGNAAM` | Een NLCS-laagnaam per onderdeel bewerken en de laag hernoemen. |
-| `NLCSLEGENDAVIEWPORT` | Een legendavenster op de layout maken of koppelen. |
-| `NLCSLEGENDAVERPLAATSEN` | Een legenda tussen modelruimte en papierruimte verplaatsen. |
-| `NLCSLEGENDAVERGELIJKEN` | Teksten en voorbeelden tussen tekenbladen vergelijken. |
-| `NLCSLEGENDAPRESET` | Instellingen als profiel bewaren, laden, exporteren of importeren. |
-| `NLCSLEGENDAEXPORT` | Een legenda naar CSV en JSON exporteren. |
-| `NLCSLEGENDABATCH` | Een uittrekstaat maken van DWG's in een map. |
-| `NLCSLEGENDACONFIG` | De globale instellingenbestanden aanmaken en hun paden tonen. |
-| `NLCSLEGENDAUPDATES` | Op een nieuwe plug-inversie controleren. |
-| `NLCSLEGENDAHELP` | De ingebouwde uitleg en geladen versie bekijken. |
+| [`NLCSLEGENDA`](#eerste-legenda) | Een legenda maken van de tekening, een selectie of losse DWG’s. Je kunt ook blanco beginnen. |
+| [`NLCSLEGENDAUPDATE`](#een-gewijzigde-tekening-verwerken) | De gekozen legenda bijwerken met behoud van keuzes. |
+| [`NLCSLEGENDARESET`](#opnieuw-beginnen-met-resetten) | Na bevestiging opnieuw beginnen met de globale standaard. |
+| [`NLCSLEGENDABEHEER`](#legendas-beheren) | Legenda’s beheren, dupliceren en hun bron of instellingen wijzigen. |
+| [`NLCSLEGENDAINFO`](#overzicht-en-eigen-volgorde) | Overzicht openen, hoeveelheden bekijken en regels ordenen. |
+| [`NLCSLEGENDASAMENSTELLEN`](#regels-kiezen-en-zoeken) | Regels kiezen en eigen regels toevoegen. |
+| [`NLCSLEGENDAUITVINKEN`](#objecten-aanklikken-om-regels-uit-te-sluiten) | Bronobjecten aanklikken om hun legendaregel uit te sluiten. |
+| [`NLCSLEGENDATOEVOEGEN`](#eigen-regels-en-eigen-lagen) | Een eigen regel toevoegen met een gekozen type, laag en omschrijving. |
+| [`NLCSLEGENDAOVERNEMEN`](#een-getekende-regel-overnemen) | Een getekende tekst en voorbeeld als blijvende regel overnemen. |
+| [`NLCSLEGENDAVASTZETTEN`](#goedgekeurde-samenstelling-vastzetten) | De samenstelling vastzetten en nieuwe voorstellen beoordelen. |
+| [`NLCSLEGENDAVOORBEELDKOPPELEN`](#een-bronobject-als-voorbeeld-gebruiken) | Een bronobject of Civil 3D-profielonderdeel koppelen. |
+| [`NLCSLEGENDAELEMENT`](#nagaan-waarom-iets-ontbreekt) | Voor één object bekijken waarom het wel of niet meetelt. |
+| [`NLCSLEGENDAWAAROM`](#nagaan-waarom-iets-ontbreekt) | Hetzelfde als `NLCSLEGENDAELEMENT`. |
+| [`NLCSLEGENDABRONCONTROLE`](#broncontrole) | Bronmeldingen en redenen voor ontbrekende regels bekijken. |
+| [`NLCSLEGENDABRONBESTANDEN`](#losse-dwgs-als-bron) | Losse DWG’s kiezen of terugkeren naar de bronnen in deze tekening. |
+| [`NLCSLEGENDAGEWIJZIGD`](#gewijzigde-bronbestanden) | Losse bronbestanden controleren en de betrokken legenda’s bijwerken. |
+| [`NLCSLEGENDAOPSLAG`](#opslag-en-opschonen) | Ruimtegebruik en verwerkingstijden bekijken of ongebruikte voorbeelden opruimen. |
+| [`NLCSLEGENDAPUBLICEREN`](#publiceren-als-dwg) | Een lichte DWG met de zichtbare legenda’s maken voor gebruik als xref. |
+| [`NLCSLEGENDABRONVENSTER`](#kaartvensters-kiezen) | Kaartvensters als brongebied kiezen. |
+| [`NLCSLEGENDAXREFS`](#xrefs) | Per xref kiezen of die meetelt. |
+| [`NLCSLEGENDAOPTIES`](#instellingen) | Lokale instellingen van een bestaande legenda aanpassen. |
+| [`NLCSLEGENDASTANDAARD`](#instellingen) | De standaard voor nieuwe legenda’s aanpassen. |
+| [`NLCSLEGENDAOMSCHRIJVINGEN`](#omschrijvingen-bewerken) | Omschrijvingen in een tabel bewerken. |
+| [`NLCSLEGENDATEKST`](#een-omschrijving-aanpassen) | De tekst van een aangeklikt element aanpassen. |
+| [`NLCSLEGENDASTATUS`](#statussen) | Eigen statussen maken en regels toewijzen. |
+| [`NLCSLEGENDALAAGNAAM`](#een-laag-hernoemen) | Een NLCS-laagnaam per onderdeel bewerken en de laag hernoemen. |
+| [`NLCSLEGENDAVIEWPORT`](#een-viewport-rond-de-legenda) | Een legendavenster op de layout maken of koppelen. |
+| [`NLCSLEGENDAVERPLAATSEN`](#verplaatsen-tussen-modelruimte-en-papierruimte) | Een legenda tussen modelruimte en papierruimte verplaatsen. |
+| [`NLCSLEGENDAVERGELIJKEN`](#bladen-vergelijken) | Teksten en voorbeelden tussen tekenbladen vergelijken. |
+| [`NLCSLEGENDAPRESET`](#profielen-bewaren-en-delen) | Instellingen als profiel bewaren, laden, exporteren of importeren. |
+| [`NLCSLEGENDAEXPORT`](#hoeveelheden-en-export) | Een legenda naar CSV en JSON exporteren. |
+| [`NLCSLEGENDABATCH`](#een-uittrekstaat-van-meerdere-tekeningen) | Een uittrekstaat maken van DWG’s in een map. |
+| [`NLCSLEGENDACONFIG`](#instellingenbestanden) | De globale instellingenbestanden aanmaken en hun paden tonen. |
+| [`NLCSLEGENDAUPDATES`](installatie.md#vanuit-de-plug-in) | Op een nieuwe plug-inversie controleren. |
+| [`NLCSLEGENDAHELP`](#hulp-tijdens-het-werken) | De ingebouwde uitleg en geladen versie bekijken. |
 
 ## Aanvullende informatie
 
 ### Instellingenbestanden
 
 De globale bestanden staan in `%APPDATA%\NlcsLegenda\settings.json` en
-`omschrijvingen.json`. **Beheer en hulp → Bestanden** toont de paden. Voor normaal gebruik pas je
-de instellingen via de vensters aan. Voorbeelden staan bij
+`omschrijvingen.json`. Kies **Beheer en hulp → Instellingenbestanden** om de
+paden te zien en ontbrekende bestanden aan te maken. Pas de instellingen
+bij voorkeur via de vensters aan. Voorbeelden vind je bij
 [instellingen](../deploy/settings.sample.json) en
 [omschrijvingen](../deploy/omschrijvingen.sample.json).
 
-Onder **Legenda → Detailniveau** zetten **Compacte lijnregels** en
-**Gedetailleerde lijnregels** de keuzes voor diameter, materiaal, nummer en het
-tonen van samengevoegde waarden tegelijk. Leidingsoorten en statussen blijven
-apart. Symboolkeuzes veranderen niet. Bij Info en Overig kan de plug-in alleen
-benoemen wat uit de bronlaag is af te leiden. Geef zelf een omschrijving als
-die informatie onvoldoende is.
-
-Een arcering die in het eigen vlak ongelijk is geschaald, kan niet met één patroonhoek
-en schaal worden weergegeven. In dat geval stopt het maken of bijwerken met
-een melding. Een afwijkende schaal loodrecht op het vlak is wel toegestaan.
-
 ### Werken zonder venster
 
-In AutoCAD Core Console werken INFO, EXPORT en UPDATE. Functies die een venster
-nodig hebben, worden daar niet uitgevoerd. Kies bij meerdere legenda's voor
+Voor automatische verwerking in AutoCAD Core Console gebruik je onder meer
+`NLCSLEGENDAINFO`, `NLCSLEGENDAEXPORT` en `NLCSLEGENDAUPDATE`. Functies die een venster
+nodig hebben, worden daar niet uitgevoerd. Kies bij meerdere legenda’s voor
 UPDATE en EXPORT vooraf de omgevingsvariabele `NLCSLEGENDA_TARGET`. De waarde
 is een legenda-id of unieke naam. Zonder die keuze wordt niet willekeurig
 een legenda gebruikt.
 
 Core Console heeft niet alle objectondersteuning van Civil 3D/Map. Controleer
 KLIC-proxyobjecten en Object Data daarom in Civil 3D/Map zelf.
-De [diagnostische commando's](diagnostische-commandos.md) zijn bedoeld voor
+De [diagnostische commando’s](diagnostische-commandos.md) zijn bedoeld voor
 testtekeningen, niet voor dagelijks ontwerpwerk.

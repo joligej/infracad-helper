@@ -1,38 +1,38 @@
 # Beveiliging
 
-## Ondersteunde versies
-
-Alleen de laatste release krijgt updates. Gebruik bij voorkeur de nieuwste versie
-op de [releases-pagina](https://github.com/joligej/infracad-helper/releases).
+Alleen de [nieuwste versie](https://github.com/joligej/infracad-helper/releases/latest)
+krijgt updates.
 
 ## Een probleem melden
 
-Meld een kwetsbaarheid via de [Security-tab](https://github.com/joligej/infracad-helper/security)
-met "Report a vulnerability", of open een issue zonder gevoelige details en vraag om
-een privécontact. Vermeld waar mogelijk de stappen om het te reproduceren en de
-AutoCAD-/Civil 3D-versie.
+Kies op [Security](https://github.com/joligej/infracad-helper/security) voor
+**Report a vulnerability**. Is die optie niet beschikbaar, vraag dan in een
+issue om een privécontact. Laat gevoelige details en projectbestanden weg.
+Vermeld in de privémelding de CAD-versie, de versie van NLCS Legenda en de
+stappen waarmee het probleem optreedt.
 
-## Wat de plugin wel en niet doet
+## Gegevens van een tekening
 
-De plugin leest de tekening en schrijft geometrie, instellingen (in de tekening of in
-`%APPDATA%\NlcsLegenda\`) en desgevraagd een CSV/JSON-export. De tekeningverwerking
-blijft lokaal. De optionele opstartcontrole haalt openbare releasegegevens op bij
-GitHub; na jouw keuze downloadt hij de installer. Er worden geen tekeningen,
-projectpaden of telemetrie verstuurd.
+De plug-in verwerkt de tekening, xrefs en gekozen bronbestanden lokaal.
+De legenda en de bijbehorende keuzes staan in de werk-DWG. De algemene
+instellingen staan in `%APPDATA%\NlcsLegenda\`. Bij publiceren en exporteren
+kies je zelf waar de DWG, CSV of JSON terechtkomt. Een export kan laagnamen
+en brongegevens bevatten.
 
-Automatische installatie controleert SHA-256, de ondertekende inhoud, de vaste
-uitgever en de product- en CAD-gegevens. Een apart programma wacht totdat CAD
-gesloten is. Er worden geen certificaten geïmporteerd en geen CAD-sessies beëindigd.
-Zie [Updateprotocol](docs/update-protocol.md) voor de controles en beperkingen.
+## Updates en ondertekening
 
-De DLL’s, updater en MSI zijn ondertekend met het vaste self-signed
-codeondertekeningscertificaat `CN=joligej`. De releasebouw controleert de inhoud en
-de vaste certificaatvingerafdruk. Dezelfde ondertekende bytes gaan naar ZIP’s en MSI;
-er wordt niet na het verpakken nogmaals gebouwd of ondertekend.
+De optionele updatecontrole vraagt de openbare releasegegevens op bij GitHub.
+De plug-in stuurt daarbij geen tekeningen, projectpaden of gebruiksstatistieken
+mee. Na je keuze downloadt de updater de MSI. Hij controleert de inhoud,
+de controlesom, de uitgever en de productgegevens. De installatie wacht tot
+je CAD zelf sluit.
 
-De handtekening bewijst dat dezelfde sleutel is gebruikt en het bestand intact is,
-geen extern geverifieerde identiteit. Windows en AutoCAD moeten deze uitgever
-één keer expliciet vertrouwen. Het certificaat heeft alleen het doel Code Signing;
-vertrouwen in de persoonlijke certificaatopslag geldt wel voor alle code van die
-uitgever binnen dat Windows-profiel. Installer en updater importeren geen
-certificaten. Zie [Uitgever eenmalig vertrouwen](docs/installatie.md#uitgever-eenmalig-vertrouwen).
+De DLL’s, updater en MSI zijn ondertekend met het zelfondertekende certificaat
+`CN=joligej`. Hiermee kun je controleren of de bestanden sinds het ondertekenen
+ongewijzigd zijn en van dezelfde sleutel afkomstig zijn. De identiteit van de
+uitgever is niet door een externe certificaatautoriteit vastgesteld.
+
+De installer en de updater voegen geen certificaten toe. Als je de uitgever
+zelf vertrouwt, geldt die keuze in je Windows-profiel voor alle code die met
+deze sleutel is ondertekend. Lees [Uitgever eenmalig vertrouwen](docs/installatie.md#uitgever-eenmalig-vertrouwen)
+en het [updateprotocol](docs/update-protocol.md) voordat je die keuze maakt.

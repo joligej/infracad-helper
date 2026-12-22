@@ -177,6 +177,17 @@ internal static class LegendManagement
         return true;
     }
 
+    // null voor de hele bron, een lege lijst voor een lege selectie
+    public static ObjectId[]? SourceSelection(Database db, LegendDefinition? definition, LegendSettings settings,
+        IReadOnlySet<ObjectId>? excluded, out int missing)
+    {
+        missing = 0;
+        if (definition?.Scope != LegendScope.Selection || settings.SourceFiles.Count > 0 || settings.SourceViewportHandles.Count > 0)
+            return null;
+        var ids = ResolveHandles(db, definition.SourceHandles, out missing);
+        return excluded is { Count: > 0 } ? ids.Where(id => !excluded.Contains(id)).ToArray() : ids;
+    }
+
     public static ObjectId[] ResolveHandles(Database db, IEnumerable<string> handles, out int missing)
     {
         var result = new List<ObjectId>();

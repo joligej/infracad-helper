@@ -1,5 +1,3 @@
-using System.Drawing;
-using System.Windows.Forms;
 using NlcsLegenda.Core;
 
 namespace NlcsLegenda.Plugin;
@@ -58,7 +56,7 @@ internal sealed class LayerEditDialog : LegendDialog
         layout.Controls.Add(new Label { Text = $"Huidige laag: {sourceName}", AutoSize = true, ForeColor = Color.DimGray }, 0, 0);
         layout.SetColumnSpan(layout.GetControlFromPosition(0, 0)!, 2);
 
-        AddRow(layout, 1, "Status", Flow(_status, new Label { Text = "subnr.", AutoSize = true, Margin = new Padding(8, 6, 2, 0) }, _sub));
+        AddRow(layout, 1, "Status", StatusRow());
         AddRow(layout, 2, "Discipline", _disc);
         AddRow(layout, 3, "Hoofdgroep", _hoofd);
         AddRow(layout, 4, "Object (met - gescheiden)", _object);
@@ -136,11 +134,13 @@ internal sealed class LayerEditDialog : LegendDialog
         _ok.Enabled = errors.Count == 0 && !string.Equals(name, _sourceName, StringComparison.Ordinal);
     }
 
-    private static Control Flow(params Control[] controls)
+    private Control StatusRow()
     {
-        var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0) };
-        p.Controls.AddRange(controls);
-        return p;
+        var row = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+        row.Controls.Add(_status);
+        row.Controls.Add(new Label { Text = "subnr.", AutoSize = true, Margin = new Padding(8, 6, 2, 0) });
+        row.Controls.Add(_sub);
+        return row;
     }
 
     private static void AddRow(TableLayoutPanel layout, int row, string label, Control control)

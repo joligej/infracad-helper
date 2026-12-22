@@ -2,25 +2,27 @@
 
 [Terug naar het project](../README.md) · [Handleiding](handleiding.md)
 
-De plug-in werkt op Windows, met de 64-bits versie van AutoCAD of Civil 3D
-2025, 2026 of 2027. Gebruik bij voorkeur de MSI-installer. Die kiest de juiste
-bestanden voor de ondersteunde CAD-jaargangen.
+Gebruik de [MSI van de laatste release](https://github.com/joligej/infracad-helper/releases/latest)
+voor AutoCAD of Civil 3D 2025, 2026 en 2027 op Windows 64-bit. Dezelfde
+installer werkt voor alle drie de jaargangen. Heb je de plug-in al?
+Kijk dan bij [Vanuit de plug-in](#vanuit-de-plug-in).
+
+> Stap je over vanaf 1.44.0 of eerder? Bewaar een kopie van je werkbestand.
+> Zodra je de legendagegevens in de nieuwe indeling opslaat, kan de oude
+> versie die niet meer lezen.
 
 ## Met de installer
 
-1. Sla je werk op en sluit AutoCAD, Civil 3D en Core Console.
-2. Download `NlcsLegenda-X.Y.Z.msi` bij de [laatste release](https://github.com/joligej/infracad-helper/releases/latest).
-3. Voer de MSI uit. Een oudere MSI-installatie wordt bijgewerkt.
-4. Start CAD opnieuw. De tab **NLCS Legenda** verschijnt in het lint.
-   **Help** toont welke versie van de plug-in is geladen.
+1. Download `NlcsLegenda-X.Y.Z.msi`. In de bestandsnaam staat het versienummer.
+2. Sla je werk op en sluit AutoCAD, Civil 3D en eventuele Core Console-sessies.
+3. Voer de MSI uit. Deze werkt een eerdere MSI-installatie bij.
+4. Start CAD en open het tabblad **NLCS Legenda**. Via **Help** zie je voor
+   welke versie de handleiding is geïnstalleerd.
 
-De installatie is per Windows-gebruiker en vereist geen beheerder. Eén MSI bevat
-de bestanden voor AutoCAD/Civil 3D 2025, 2026 en 2027. De plug-in staat onder
-`%APPDATA%\Autodesk\ApplicationPlugins\NlcsLegenda.bundle`.
-
-Persoonlijke instellingen staan apart in `%APPDATA%\NlcsLegenda`.
-Een nieuwe versie overschrijft geen instellingen van bestaande legenda’s in DWG’s.
-Verwijderen kan via Windows **Instellingen → Apps**.
+Je installeert voor je eigen Windows-account. Daar zijn geen beheerdersrechten
+voor nodig. De plug-in komt in `%APPDATA%\Autodesk\ApplicationPlugins\NlcsLegenda.bundle`.
+Persoonlijke instellingen blijven apart in `%APPDATA%\NlcsLegenda`. Verwijderen
+kan via **Windows-instellingen → Apps**.
 
 De installer is ondertekend met het zelfondertekende certificaat van `joligej`.
 Windows kan daarom een onbekende uitgever melden. Een certificaat vertrouwen is
@@ -34,48 +36,32 @@ Je kunt de download controleren door zijn SHA-256 te vergelijken met
 
 ## Vanuit de plug-in
 
-Vanaf 1.42.0 kan de plug-in na het opstarten melden dat er een nieuwere stabiele
-versie op GitHub staat. De automatische controle gebeurt maximaal eenmaal per
-dag. Na een netwerkfout wordt niet vaker dan eenmaal per uur opnieuw geprobeerd.
-Zonder internet kun je de geïnstalleerde versie blijven gebruiken.
-
-1. Open **Updates controleren** in het lint, of gebruik `NLCSLEGENDAUPDATES`.
-2. Lees de wijzigingen en kies **Downloaden en bijwerken**.
-3. Sla je werk op en sluit **alle** AutoCAD-, Civil 3D- en Core Console-sessies.
-   Het aparte updateprogramma wacht hierop. Het sluit geen programma's voor je.
-4. Wacht op **Bijwerken voltooid** en start Civil 3D opnieuw.
-
-Je kunt de update downloaden terwijl je verder werkt. De plug-inbestanden
-blijven tijdens die CAD-sessie in gebruik en worden pas na het sluiten vervangen.
-Het updateprogramma sluit CAD niet automatisch en start de computer niet opnieuw.
-Als Windows een herstart nodig heeft, krijg je daarvan een melding.
-De nieuwe plug-inversie wordt geladen wanneer je CAD weer start.
-
-Vanaf 1.42.1 zijn ook alle DLL’s ondertekend met het vaste `joligej`-certificaat.
-AutoCAD controleert daarnaast of jouw Windows-gebruiker deze uitgever vertrouwt.
-Na eenmalig vertrouwen blijven nieuwere releases met hetzelfde certificaat
-herkenbaar. Je hoeft dan niet voor ieder nieuw plug-inbestand opnieuw toestemming te geven.
-Zie [Uitgever eenmalig vertrouwen](#uitgever-eenmalig-vertrouwen).
-
-**Later** stelt de automatische melding een dag uit. **Deze versie overslaan**
-onderdrukt de automatische melding voor die versie. Bij een handmatige controle
-blijft de versie wel zichtbaar. Het vinkje
-**Bij opstarten controleren** geldt voor jouw Windows-gebruiker,
-los van de lokale legenda-instellingen en de globale legendastandaard.
-Core Console doet geen netwerkcontrole en opent geen updatevensters.
-
-Is er geen nieuwe versie, dan sluit je het venster met **Sluiten**.
-**Opnieuw controleren** doet een nieuwe aanvraag. Tijdens die aanvraag kun je
-**Annuleren** kiezen. Daarmee stel je latere automatische meldingen niet uit.
-Je kunt de handmatige controle ook openen terwijl de opstartcontrole nog bezig is.
+1. Open op het lint **Beheer en hulp → Updates controleren** of typ
+   `NLCSLEGENDAUPDATES`.
+2. Lees de wijzigingen en kies **Downloaden en bijwerken**. Tijdens het
+   downloaden kun je doorwerken.
+3. Sla je werk op. Sluit alle AutoCAD-, Civil 3D- en Core Console-sessies.
+   Het updateprogramma wacht totdat de bestanden vrij zijn.
+4. Wacht op **Bijwerken voltooid** en start CAD weer. Als Windows eerst
+   opnieuw moet worden gestart, krijg je een melding.
 
 ![Updatevenster met demonstratiegegevens](updates.png)
 
-Installeren vanuit het updatevenster werkt bij de gewone MSI-installatie per
-gebruiker. Gebruik je een ZIP of een andere installatie, dan krijg je zo nodig
-een verwijzing naar de handmatige installer. Het updateprogramma vraagt
-geen beheerdersrechten en installeert geen certificaat. Een onvolledig,
-gewijzigd of anders ondertekend bestand wordt geweigerd.
+De automatische controle kijkt maximaal één keer per dag op GitHub naar
+een nieuwe stabiele versie. Na een netwerkfout wacht de plug-in minstens een
+uur. Offline kun je gewoon doorwerken.
+
+| Keuze | Gevolg |
+| --- | --- |
+| **Later** | Stel de melding één dag uit. |
+| **Deze versie overslaan** | Je ziet deze versie alleen nog bij een handmatige controle. |
+| **Bij opstarten controleren** uit | Schakel de melding uit voor je Windows-account. |
+| **Opnieuw controleren** | Vraag direct de laatste versie op. **Annuleren** stopt alleen die aanvraag. |
+
+Gebruik bij een losse ZIP de [handmatige installatie](#handmatig-met-een-zip).
+Het updateprogramma werkt met de MSI per gebruiker. Het vraagt geen
+beheerdersrechten en installeert geen certificaten. Bij een onvolledig,
+gewijzigd of anders ondertekend bestand stopt de installatie.
 
 Persoonlijke JSON-instellingen worden vóór installatie gekopieerd naar
 `%LOCALAPPDATA%\NlcsLegenda\Updates\SettingsBackup` en daarna vergeleken.
@@ -92,8 +78,10 @@ versies en gebruik niet tegelijk een losse oude bundle en een MSI-installatie.
 
 ## Op een andere computer
 
-De installer levert de plug-in. Neem daarnaast zo nodig het volgende mee:
+Bewaar je werkbestand met de juiste bronpaden. Controleer na installatie
+op de andere computer ook deze onderdelen.
 
+- De [losse bronbestanden](handleiding.md#losse-dwgs-als-bron). Kies na een verhuizing alle bestanden opnieuw via **Bronbestanden → Vervangen**.
 - Een geëxporteerd profiel via **Profielen → Exporteren/Importeren**.
 - Je voorbeeldenbibliotheek. Kies het nieuwe pad via **Overzicht → Voorbeeld → Bibliotheek**.
 - Het gebruikte projectbestand met omschrijvingen. Kies het nieuwe pad onder **Teksten**.
@@ -108,12 +96,11 @@ Voor aanvullende KLIC-gegevens, zoals Object Data, is Civil 3D/Map nodig.
 Core Console kan niet alle gegevens lezen die in de volledige Civil 3D-versie
 beschikbaar zijn. Zie [KLIC-gegevens](klic-bronnen.md) als er velden ontbreken.
 
-Voor beheerders: de bestanden voor CAD 2025 en 2026 gebruiken .NET 8.
+De bestanden voor CAD 2025 en 2026 gebruiken .NET 8.
 De bestanden voor CAD 2027 gebruiken .NET 10. De benodigde AutoCAD-bibliotheken
 worden door AutoCAD zelf geleverd.
 
 Ontbreekt het lint of het commando? Zie [Problemen oplossen](problemen-oplossen.md).
-
 
 ## Uitgever eenmalig vertrouwen
 
@@ -124,7 +111,7 @@ uitgever niet gecontroleerd. Vertrouw dit certificaat alleen als je
 software van deze uitgever wilt toestaan, of laat je CAD-beheerder dit regelen.
 
 Download `joligej-codesign.cer` uit dezelfde GitHub-release en controleer de SHA-256
-van het certificaat:
+van het certificaat. Die moet overeenkomen met de volgende waarde.
 
 ```text
 E2B9FBE20EB6E4423BA7DC723116CD77584DE3224ADB0DD8E48EF8089ACC826B
@@ -132,7 +119,7 @@ E2B9FBE20EB6E4423BA7DC723116CD77584DE3224ADB0DD8E48EF8089ACC826B
 
 Voor Windows-handtekeningcontrole heeft dit zelfondertekende certificaat een
 vertrouwensanker nodig. Voor AutoCAD moet het daarnaast bij **Vertrouwde uitgevers**
-staan. Dit kan voor alleen de **huidige gebruiker**, zonder beheerder:
+staan. Gebruik alleen de opslag voor de **huidige gebruiker**.
 
 1. Open `certmgr.msc` en importeer het gecontroleerde openbare certificaat in
    **Vertrouwde basiscertificeringsinstanties → Certificaten**.
@@ -141,10 +128,10 @@ staan. Dit kan voor alleen de **huidige gebruiker**, zonder beheerder:
    starten. Bij een afwijkend, ongeldig of verlopen certificaat blijft controle actief.
 
 Dit certificaat heeft uitsluitend het doel **Code Signing** en de sleuteltoepassing
-**Digital Signature**. Het vertrouwen geldt voor code van deze uitgever binnen jouw
-Windows-profiel, niet alleen voor deze plug-in. Installer en updater voeren deze
+**Digital Signature**. Het vertrouwen geldt binnen jouw Windows-profiel voor alle code
+die met deze sleutel is ondertekend. Installer en updater voeren deze
 vertrouwenskeuze niet stilzwijgend uit. Ze veranderen `SECURELOAD`, `TRUSTEDPATHS`
 en certificaatopslag niet. Op een andere computer is de vertrouwenskeuze opnieuw
 nodig. Bij een toekomstig ander certificaat moet je die keuze opnieuw beoordelen.
 
-[Autodesk: ondertekende plug-ins en vertrouwde uitgevers](https://blog.autodesk.io/autocad-2016-trusted-paths-and-autoloader/).
+[Autodesk over ondertekende plug-ins en vertrouwde uitgevers](https://blog.autodesk.io/autocad-2016-trusted-paths-and-autoloader/).

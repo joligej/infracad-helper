@@ -27,8 +27,6 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Build mislukt; er wordt geen bestaande DLL getest." }
     $dll = Join-Path $repoRoot "src\NlcsLegenda.Plugin\bin\$Configuration\$tfm\NlcsLegenda.dll"
     if (-not (Test-Path $dll)) { throw "Plugin-DLL niet gevonden: $dll" }
-    $dllFwd = (Resolve-Path $dll).Path -replace '\\', '/'
-
     $work = Join-Path $repoRoot ("artifacts/integration/" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $work | Out-Null
 
@@ -41,7 +39,7 @@ try {
     # eindmelding vereist naast procescode nul
     function Invoke-Accore($dwg, $scriptBody, $tag, $envTarget) {
         $scr = Join-Path $work "$tag.scr"
-        $end = '(princ (strcat "\nINTEGRATION_SYSVARS=" (if (and (= __f (getvar "FILEDIA")) (= __o (getvar "SECURELOAD"))) "OK" "FAIL")))' + "`n" + '(princ "\nINTEGRATION_END\n")' + "`n_.QUIT`n_Y"
+        $end = '(princ (strcat "\nINTEGRATION_SYSVARS=" (if (and (= __f (getvar "FILEDIA")) (= __o (getvar "SECURELOAD")) (= nlcsPaths (getvar "TRUSTEDPATHS"))) "OK" "FAIL")))' + "`n" + '(princ "\nINTEGRATION_END\n")' + "`n_.QUIT`n_Y"
         $scriptBody = $scriptBody.Replace('_.QUIT', $end)
         Set-Content -LiteralPath $scr -Value $scriptBody -Encoding ASCII
         $outFile = Join-Path $work "$tag.out"
@@ -59,7 +57,7 @@ try {
         [pscustomobject]@{ Exit = $run.ExitCode; Out = $actual }
     }
 
-    $load = "(setq __f (getvar `"FILEDIA`"))`n(setq __o (getvar `"SECURELOAD`"))(setvar `"SECURELOAD`" 0)`n(command `"_.NETLOAD`" `"$dllFwd`")(setvar `"SECURELOAD`" __o)"
+    $load = '(setq __f (getvar "FILEDIA") __o (getvar "SECURELOAD"))' + "`n" + (Get-NlcsTestLoader $dll)
 
     Write-Host "==> Scenario 1: een legenda" -ForegroundColor Cyan
     $dwg1 = Join-Path $work "one.dwg"
