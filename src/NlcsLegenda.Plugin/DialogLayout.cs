@@ -145,50 +145,54 @@ internal sealed class SettingsStack : TableLayoutPanel
     }
 }
 
-internal sealed class SettingsRow : TableLayoutPanel
+internal sealed class SettingsRow : Panel
 {
     private readonly Label _label;
     private readonly Control _input;
-    private bool _stacked;
-    private bool _arranging;
 
     public SettingsRow(string text, Control input)
     {
+        SuspendLayout();
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Margin = new Padding(3, 3, 3, 6);
-        ColumnCount = 2;
-        ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
-        ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
-        RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _label = new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right,
-            Padding = new Padding(0, 4, 6, 4) };
+        _label = new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 6, 4) };
         _input = input;
-        _input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        Controls.Add(_label, 0, 0);
-        Controls.Add(_input, 1, 0);
+        Controls.Add(_label);
+        Controls.Add(_input);
+        ResumeLayout(true);
+    }
+
+    private int Arrange(int width, bool apply)
+    {
+        bool stacked = width < Font.Height * 27;
+        int split = stacked ? width : (int)(width * 0.48);
+        int labelWidth = Math.Max(1, split - _label.Margin.Horizontal);
+        int labelHeight = _label.GetPreferredSize(new Size(labelWidth, 0)).Height;
+        int left = stacked ? 0 : split;
+        int inputWidth = Math.Max(1, width - left - _input.Margin.Horizontal);
+        int inputHeight = _input.GetPreferredSize(new Size(inputWidth, 0)).Height;
+        int first = labelHeight + _label.Margin.Vertical;
+        int second = inputHeight + _input.Margin.Vertical;
+        int height = stacked ? first + second : Math.Max(first, second);
+        if (apply)
+        {
+            _label.SetBounds(_label.Margin.Left, stacked ? _label.Margin.Top : (height - labelHeight) / 2, labelWidth, labelHeight);
+            _input.SetBounds(left + _input.Margin.Left, stacked ? first + _input.Margin.Top : (height - inputHeight) / 2, inputWidth, inputHeight);
+        }
+        return height;
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        if (_input is null) return base.GetPreferredSize(proposedSize);
+        int width = proposedSize.Width is > 0 and < int.MaxValue ? proposedSize.Width : ClientSize.Width;
+        return new Size(width, Arrange(width, false));
     }
 
     protected override void OnLayout(LayoutEventArgs e)
     {
-        if (_label is null || _arranging) { base.OnLayout(e); return; }
-        _arranging = true;
-        try
-        {
-            bool stacked = ClientSize.Width < Font.Height * 27;
-            if (stacked != _stacked)
-            {
-                _stacked = stacked;
-                SetCellPosition(_input, new TableLayoutPanelCellPosition(stacked ? 0 : 1, stacked ? 1 : 0));
-                ColumnStyles[0].Width = stacked ? 100 : 48;
-                ColumnStyles[1].Width = stacked ? 0 : 52;
-                RowCount = stacked ? 2 : 1;
-                if (RowStyles.Count < RowCount) RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            }
-            int width = (int)(ClientSize.Width * (_stacked ? 1 : 0.48)) - _label.Margin.Horizontal;
-            _label.MaximumSize = new Size(Math.Max(1, width), 0);
-            base.OnLayout(e);
-        }
-        finally { _arranging = false; }
+        base.OnLayout(e);
+        if (_input is not null) Arrange(ClientSize.Width, true);
     }
 }

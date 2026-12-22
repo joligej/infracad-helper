@@ -379,6 +379,27 @@ internal static partial class Program
 
     private static void CheckSettings(float scale, string? output)
     {
+        using (var opening = new SettingsDialog(new LegendSettings(), "Legenda: voorbeeld", new[] { new EntryCheckItem("key", "Data", "DATA") }))
+        {
+            opening.AutoScaleMode = AutoScaleMode.None;
+            opening.ClientSize = new Size(850, 620);
+            using var font = new Font(opening.Font.FontFamily, 9f * scale);
+            opening.Font = font;
+            OpenOffscreen(opening);
+            var pages = Descendants(opening).OfType<TabControl>().Single();
+            foreach (TabPage tab in pages.TabPages)
+            {
+                pages.SelectedTab = tab;
+                Application.DoEvents();
+                foreach (var row in Descendants(tab).OfType<SettingsRow>())
+                {
+                    var field = row.Controls.Cast<Control>().Single(c => c is not Label);
+                    Check(field.Visible && field.Width >= 30 && row.ClientRectangle.Contains(field.Bounds),
+                        $"{scale} / {tab.Text} / {row.Controls.OfType<Label>().Single().Text}: veld past bij openen");
+                }
+            }
+            opening.Close();
+        }
         var settings = new LegendSettings();
         using var form = new SettingsDialog(settings, "Legenda: voorbeeld", new[] { new EntryCheckItem("key", "Data", "DATA") });
         OpenOffscreen(form);
