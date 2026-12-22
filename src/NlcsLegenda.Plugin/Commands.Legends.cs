@@ -134,11 +134,11 @@ public partial class Commands
         LegendDefinition def, BlockTableRecord space)
     {
         Point3d? next = null;
-        foreach (var other in registry.Legends)
+        var neighbors = registry.Legends.Where(l => l.Id != def.Id && l.SpaceHandle == def.SpaceHandle);
+        foreach (var other in neighbors)
         {
-            if (other.Id == def.Id || other.SpaceHandle != def.SpaceHandle
-                || !LegendManagement.TryGetGroupExtents(db, tr, other.GroupName, out var bounds)) continue;
-            if (next is null || bounds.MaxPoint.X + 20 > next.Value.X)
+            if (LegendManagement.TryGetGroupExtents(db, tr, other.GroupName, out var bounds)
+                && (next is null || bounds.MaxPoint.X + 20 > next.Value.X))
                 next = new Point3d(bounds.MaxPoint.X + 20, bounds.MaxPoint.Y, 0);
         }
         return next ?? new Point3d(20, ((Layout)tr.GetObject(space.LayoutId, OpenMode.ForRead)).PlotPaperSize.Y - 20, 0);

@@ -859,29 +859,29 @@ public static class LegendBuilder
             if (ManualSource(layer) is not { } source) return null;
             using var read = source.TransactionManager.StartTransaction();
             var parents = new List<BlockReference>();
-            foreach (var entity in Commands.ExampleEntities(source, read, includeXrefs: false, parents))
+            string localLayer = LayerNaming.LocalName(layer), localBlock = LayerNaming.LocalName(block);
+            var symbol = Commands.ExampleEntities(source, read, includeXrefs: false, parents)
+                .OfType<BlockReference>()
+                .FirstOrDefault(br => br.Layer.Equals(localLayer, StringComparison.OrdinalIgnoreCase)
+                    && !((BlockTableRecord)read.GetObject(br.BlockTableRecord, OpenMode.ForRead)).IsFromExternalReference
+                    && DrawingAnalyzer.BlockName(br, read).Equals(localBlock, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"Symbool '{block}' ontbreekt op laag '{layer}'.");
+
+            LayerDisplayStyle? parent = null, parentLayer = null;
+            foreach (var reference in parents)
             {
-                if (entity is not BlockReference br
-                    || ((BlockTableRecord)read.GetObject(br.BlockTableRecord, OpenMode.ForRead)).IsFromExternalReference
-                    || !br.Layer.Equals(LayerNaming.LocalName(layer), StringComparison.OrdinalIgnoreCase)
-                    || !DrawingAnalyzer.BlockName(br, read).Equals(LayerNaming.LocalName(block), StringComparison.OrdinalIgnoreCase)) continue;
-                LayerDisplayStyle? parent = null, parentLayer = null;
-                foreach (var reference in parents)
-                {
-                    parentLayer = DrawingAnalyzer.EntityLayerStyle(reference, read, parentLayer);
-                    parent = DrawingAnalyzer.EntityStyle(reference, read, parent, parentLayer);
-                }
-                var layerStyle = DrawingAnalyzer.EntityLayerStyle(br, read, parentLayer);
-                var style = DrawingAnalyzer.EntityStyle(br, read, parent, layerStyle);
-                var types = (LinetypeTable)read.GetObject(source.LinetypeTableId, OpenMode.ForRead);
-                style.FileLinetype = SourceFile.From(types[style.Linetype]);
-                layerStyle.FileLinetype = SourceFile.From(types[layerStyle.Linetype]);
-                return new SymbolSample(block, "", SymbolTransform.Identity)
-                {
-                    File = SourceFile.From(br.ObjectId), InsertionLayerStyle = layerStyle, InsertionStyle = style
-                };
+                parentLayer = DrawingAnalyzer.EntityLayerStyle(reference, read, parentLayer);
+                parent = DrawingAnalyzer.EntityStyle(reference, read, parent, parentLayer);
             }
-            throw new InvalidOperationException($"Symbool '{block}' ontbreekt op laag '{layer}'.");
+            var layerStyle = DrawingAnalyzer.EntityLayerStyle(symbol, read, parentLayer);
+            var style = DrawingAnalyzer.EntityStyle(symbol, read, parent, layerStyle);
+            var types = (LinetypeTable)read.GetObject(source.LinetypeTableId, OpenMode.ForRead);
+            style.FileLinetype = SourceFile.From(types[style.Linetype]);
+            layerStyle.FileLinetype = SourceFile.From(types[layerStyle.Linetype]);
+            return new SymbolSample(block, "", SymbolTransform.Identity)
+            {
+                File = SourceFile.From(symbol.ObjectId), InsertionLayerStyle = layerStyle, InsertionStyle = style
+            };
         }
 
         private SymbolSnapshot FileSnapshot(SourceFile file)
