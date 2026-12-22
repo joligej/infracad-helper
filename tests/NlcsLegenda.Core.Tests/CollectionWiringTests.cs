@@ -9,6 +9,7 @@ public class CollectionWiringTests
 {
     private static readonly HashSet<string> Covered = new()
     {
+        nameof(LegendSettings.SourceFiles),
         nameof(LegendSettings.SourceViewportHandles),
         nameof(LegendSettings.IncludedStatuses),
         nameof(LegendSettings.IncludedDrawTypes),
@@ -56,6 +57,7 @@ public class CollectionWiringTests
     private static LegendSettings Populated()
     {
         var s = new LegendSettings();
+        s.SourceFiles.Add(Path.GetFullPath("bron.dwg"));
         s.SourceViewportHandles.Add("AB12");
         s.RowChoices.Add(new RowChoice { Description = "Eigen boom", Sources = { new(":A1", "BOOM", NlcsDrawType.Symbool, "Boom", NlcsStatus.Nieuw) } });
         s.SourceRows.Add(new SourceRow { SelectionKey = "a", Sources = new(s.RowChoices[0].Sources) });
@@ -103,6 +105,10 @@ public class CollectionWiringTests
         Assert.Single(back.CustomLayerRules);
         Assert.Equal("Eigen kabels", back.CustomLayerRules[0].Layer);
         Assert.Equal("Datakabel", back.CustomLayerRules[0].Element);
+        Assert.Equal(Path.GetFullPath("bron.dwg"), Assert.Single(back.SourceFiles));
+        Assert.True(back.IsXrefIncluded("bron"));
+        Assert.False(back.IsXrefIncluded("ref1"));
+        back.SourceFiles.Clear();
         Assert.True(back.IsXrefIncluded("ref1"));
         Assert.Equal("Tekst", back.DescriptionOverrides.Elementen["VH|EL"].Specifiek);
         Assert.Contains("ZZ", back.ExcludedDisciplines);
@@ -115,6 +121,8 @@ public class CollectionWiringTests
         var original = Populated();
         var clone = original.Clone();
 
+        original.SourceFiles.Clear();
+        Assert.Single(clone.SourceFiles);
         original.IncludedStatuses.Add(NlcsStatus.Bestaand);
         original.IncludedDrawTypes.Add(NlcsDrawType.Geometrie);
         original.MergedDimensions.Add(GroupDimension.Specificatie);

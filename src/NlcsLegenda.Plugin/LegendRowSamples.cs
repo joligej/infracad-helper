@@ -46,33 +46,36 @@ internal static class LegendRowSamples
         }
     }
 
-    public static string Capture(Database db, Transaction tr, IReadOnlyList<ObjectId> ids, LayerDisplayStyle? singleStyle = null, LayerDisplayStyle? singleLayer = null, ObjectId viewport = default, SymbolTransform? symbolTransform = null, IReadOnlyList<SymbolTransform>? symbolTransforms = null)
+    public static string Capture(Database db, Transaction tr, IReadOnlyList<ObjectId> ids, LayerDisplayStyle? singleStyle = null, LayerDisplayStyle? singleLayer = null, ObjectId viewport = default, SymbolTransform? symbolTransform = null, IReadOnlyList<SymbolTransform>? symbolTransforms = null,
+        Entity? fileObject = null)
     {
         var table = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForWrite);
         using var block = new BlockTableRecord { Name = "NLCS_ROW_" + Guid.NewGuid().ToString("N") };
         table.Add(block); tr.AddNewlyCreatedDBObject(block, true);
         if (ids.Count == 0) return block.Name;
+        var read = fileObject?.Database.TransactionManager.TopTransaction ?? tr;
         var ordinary = new List<ObjectId>();
         using var imports = new LegendBuilder.SymbolImportSession(db, tr) { ViewIdentity = viewport, SourceViewportId = viewport };
         if (!viewport.IsNull) imports.FrozenLayers = ((Viewport)tr.GetObject(viewport, OpenMode.ForRead)).GetFrozenLayers().Cast<ObjectId>().ToHashSet();
         foreach (var id in ids)
         {
-            if (tr.GetObject(id, OpenMode.ForRead) is not BlockReference reference) { ordinary.Add(id); continue; }
-            var source = (BlockTableRecord)tr.GetObject(reference.BlockTableRecord, OpenMode.ForRead);
+            if (read.GetObject(id, OpenMode.ForRead) is not BlockReference reference) { ordinary.Add(id); continue; }
+            var source = (BlockTableRecord)read.GetObject(reference.BlockTableRecord, OpenMode.ForRead);
             if (source.IsFromExternalReference) throw new InvalidOperationException("Selecteer een voorbeeld, niet een volledige xref.");
-            var layerStyle = singleLayer ?? DrawingAnalyzer.EntityLayerStyle(reference, tr);
-            var style = singleStyle ?? DrawingAnalyzer.EntityStyle(reference, tr, null, layerStyle);
+            var layerStyle = singleLayer ?? DrawingAnalyzer.EntityLayerStyle(reference, read);
+            var style = singleStyle ?? DrawingAnalyzer.EntityStyle(reference, read, null, layerStyle);
             var sample = new SymbolSample(source.Name, "", SymbolTransform.From(reference.BlockTransform)) {
-                ReferenceId = id, PlacementTransforms = symbolTransforms, InsertionStyle = style, InsertionLayerStyle = layerStyle, SourceViewportId = viewport, ViewIdentity = viewport, FrozenLayers = imports.FrozenLayers };
+                File = fileObject is null ? null : SourceFile.From(id),
+                ReferenceId = fileObject is null ? id : ObjectId.Null, PlacementTransforms = symbolTransforms, InsertionStyle = style, InsertionLayerStyle = layerStyle, SourceViewportId = viewport, ViewIdentity = viewport, FrozenLayers = imports.FrozenLayers };
             var transform = symbolTransform ?? sample.Transform;
-            if (!LegendBuilder.TryInsertSymbol(block, tr, db, imports, source.Name, reference.Layer, transform,
+            if (!LegendBuilder.TryInsertSymbol(block, tr, db, imports, source.Name, fileObject is null ? reference.Layer : "0", transform,
                 sample, reference.Position.X, reference.Position.Y, 1, true, out _, out var error)) throw new InvalidOperationException(error);
         }
         if (ordinary.Count > 0)
         {
             foreach (var id in ordinary)
             {
-                var original = (Entity)tr.GetObject(id, OpenMode.ForRead);
+                var original = (Entity)read.GetObject(id, OpenMode.ForRead);
                 string prefix = original.Layer.Contains('|') ? original.Layer[..original.Layer.LastIndexOf('|')] : "";
                 Entity clone;
                 if (original is Hatch hatch)
@@ -83,8 +86,8 @@ internal static class LegendRowSamples
                     ((Hatch)clone).Associative = false; ((Hatch)clone).RemoveAssociatedObjectIds();
                 }
                 else clone = imports.ImportPrimitive(id, block.ObjectId, prefix);
-                var layer = DrawingAnalyzer.EntityLayerStyle(original, tr);
-                LegendBuilder.ApplyEntityStyle(clone, singleStyle ?? DrawingAnalyzer.EntityStyle(original, tr, null, layer), imports);
+                var style = singleStyle ?? DrawingAnalyzer.EntityStyle(original, tr, null, DrawingAnalyzer.EntityLayerStyle(original, tr));
+                LegendBuilder.ApplyEntityStyle(clone, style, imports);
                 if (id.OriginalDatabase != db || ((LayerTableRecord)tr.GetObject(clone.LayerId, OpenMode.ForRead)).IsDependent)
                     clone.Layer = "0";
             }
@@ -117,7 +120,7 @@ internal static class LegendRowSamples
         Description = entry.DisplayDescription, Status = entry.Status, CustomStatusName = entry.CustomStatusName,
         ComparisonKey = entry.ComparisonKey, SourceAppearance = entry.SourceAppearance, SourceDisplay = entry.SourceDisplay.ToList(),
         ExampleDisplay = ManagedLegendExamples.Read(db, tr, sample, includeText: entry.IsManual).ToList(), ExampleMode = entry.ExampleMode,
-        SampleBlock = Capture(db, tr, sample), Scale = scale, OrderKey = LegendOrder.Key(entry),
+        SampleBlock = entry.IsBlank ? "" : Capture(db, tr, sample), Scale = scale, OrderKey = LegendOrder.Key(entry),
         ExclusionKeys = entry.ExclusionKeys.ToList(), Sources = entry.Sources.ToList(), Appearance = LegendUpdatePlan.Appearance(entry),
         Manual = entry.IsManual || entry.IsBlank
     };
@@ -129,17 +132,47 @@ internal static class LegendRowSamples
         return saved;
     }
 
-    public static AnalysisResult Retain(AnalysisResult analysis, LegendDefinition legend)
+    public static void ForgetRemoved(LegendDefinition legend, LegendSettings next)
     {
-        if (!legend.Settings.RetainMissingRows || legend.Rows.Count == 0) return analysis;
+        if (!legend.CompositionLocked || legend.Settings.ManualEntries.Count == 0) return;
+        var old = legend.Settings.ManualEntries.Select(m => m.ToLegendEntry()).ToList();
+        var current = next.ManualEntries.Select(m => m.ToLegendEntry()).ToList();
+        bool Removed(SavedLegendRow row) => row.Manual && old.Any(e => LegendComposition.Matches(row, e))
+            && !current.Any(e => LegendComposition.Matches(row, e));
+        legend.Rows.RemoveAll(Removed);
+        legend.ApprovedRows.RemoveAll(Removed);
+    }
+
+    public static AnalysisResult Retain(AnalysisResult analysis, LegendDefinition legend, bool refresh = false)
+    {
+        if (legend.Rows.Count == 0 && (!legend.CompositionLocked || legend.ApprovedRows.Count == 0)) return analysis;
         var entries = analysis.Entries.ToList();
-        foreach (var row in legend.Rows.Concat(legend.CompositionLocked ? legend.ApprovedRows : Enumerable.Empty<SavedLegendRow>()).DistinctBy(r => r.Id).Where(r => !r.Manual && r.SampleBlock.Length > 0 && legend.Settings.IncludedStatuses.Contains(r.Status))
-            .Where(r => !entries.Any(e => LegendContinuity.Related(r.Sources, e.Sources) || r.OrderKey == LegendOrder.Key(e)))
-            .Where(r => r.Sources.Count == 0 || !r.Sources.All(source => analysis.SuppressedSourceIds.Contains(source.Id)
-                || !legend.Settings.IsDrawTypeIncluded(source.Type)
-                || source.Layer.Contains('|') && !legend.Settings.IsXrefIncluded(source.Layer[..source.Layer.LastIndexOf('|')]))))
+        var rows = legend.Rows.Concat(legend.CompositionLocked ? legend.ApprovedRows : Enumerable.Empty<SavedLegendRow>())
+            .DistinctBy(r => r.Id).Where(r => r.SampleBlock.Length > 0).ToArray();
+        var matches = new LegendMatches(rows, entries);
+        var visible = refresh && legend.CompositionLocked ? legend.Rows.Select(r => r.Id).ToHashSet() : new();
+        foreach (var row in rows.Where(r => !matches.For(r).Any(e => !visible.Contains(r.Id) || e.Status == r.Status)))
         {
+            // alleen eerder getekende regels, nooit verborgen voorstellen
+            bool own = row.Manual || row.Sources.All(s => s.SourceHandle.Length == 0);
+            if (visible.Contains(row.Id) && (own || legend.Settings.RetainMissingRows)
+                && (own || !row.Sources.All(s => analysis.SuppressedSourceIds.Contains(s.Id))))
+            {
+                if (legend.Settings.RowChoices.Any(c => c.PreviousRowId == row.Id && entries.Any(c.Matches))) continue;
+                var saved = row.RetainedEntry();
+                saved.MissingSource = !own;
+                saved.SourceNotice = own ? "" : "Geen actuele bron gevonden. Het goedgekeurde voorbeeld blijft staan.";
+                entries.Add(saved);
+                continue;
+            }
+            // overgenomen regels zonder afzonderlijk invoerformulier
+            bool standalone = row.Manual && legend.CompositionLocked
+                && !row.OrderKey.EndsWith("\"blank\"]", StringComparison.Ordinal)
+                && !legend.Settings.ManualEntries.Any(m => LegendComposition.Matches(row, m.ToLegendEntry()));
+            if (row.Manual && !standalone || !row.Manual && !legend.Settings.RetainMissingRows) continue;
+            if (Hidden(row, legend.Settings, analysis)) continue;
             var retained = row.RetainedEntry();
+            if (standalone) { retained.MissingSource = false; retained.SourceNotice = ""; }
             LegendContinuity.ApplyChoices(legend.Settings, new() { retained });
             if (retained.SourceExcluded ?? row.ExclusionKeys.Any(legend.Settings.IsEntryExcluded)) continue;
             if (legend.Settings.RowChoices.Any(c => c.PreviousRowId == row.Id && entries.Any(c.Matches))) continue;
@@ -150,23 +183,85 @@ internal static class LegendRowSamples
         return analysis.WithEntries(LegendGrouping.Sort(entries, legend.Settings));
     }
 
+    private static bool Hidden(SavedLegendRow row, LegendSettings settings, AnalysisResult analysis)
+    {
+        // overgenomen regels zonder nlcs-status
+        if (!settings.IncludedStatuses.Contains(row.Status) && string.IsNullOrEmpty(row.CustomStatusName)
+            && !(row.Manual && row.Status == NlcsStatus.Overig)) return true;
+
+        bool Suppressed(LegendSource source)
+        {
+            if (analysis.SuppressedSourceIds.Contains(source.Id)) return true;
+            if (source.Type is not (NlcsDrawType.Tekst or NlcsDrawType.Overig) && !settings.IsDrawTypeIncluded(source.Type)) return true;
+            string xref = LayerNaming.SourceName(source.Layer);
+            if (source.SourceHandle.Length > 0 && analysis.SuppressedSourceIds.Contains(xref + ":" + source.SourceHandle)) return true;
+            if (xref.Length == 0 || settings.IsXrefIncluded(xref)) return false;
+            // een ontbrekende dwg is geen uitgeschakelde xref
+            if (!row.Manual && settings.SourceFiles.Count == 0) return true;
+            return settings.XrefInclusion.Any(p => !p.Value && (xref.Equals(p.Key, StringComparison.OrdinalIgnoreCase)
+                || xref.StartsWith(p.Key + "|", StringComparison.OrdinalIgnoreCase)));
+        }
+        return row.Sources.Count > 0 && row.Sources.All(Suppressed);
+    }
+
+    internal static bool MissingApprovedRows(LegendDefinition legend, AnalysisResult analysis)
+    {
+        if (!legend.CompositionLocked) return false;
+        var missing = legend.ApprovedRows.Select(r => r.Id).ToHashSet();
+        missing.ExceptWith(analysis.Entries.Select(e => e.ApprovedRowId));
+        if (missing.Count == 0) return false;
+        var settings = legend.Settings;
+        var choices = new RowChoiceIndex(settings.RowChoices);
+        foreach (var row in legend.Rows.Where(r => missing.Contains(r.Id)))
+        {
+            if (row.OrderKey.EndsWith("\"blank\"]", StringComparison.Ordinal) || Hidden(row, settings, analysis)) continue;
+            if (!row.Manual && !settings.RetainMissingRows) continue;
+            if (row.Manual && settings.ManualEntries.Any(m => !settings.IsDrawTypeIncluded(m.Type)
+                && LegendComposition.Matches(row, m.ToLegendEntry()))) continue;
+            var excluded = choices.Find(row.Sources).Concat(settings.RowChoices.Where(c => c.SavedRowId == row.Id))
+                .Distinct().LastOrDefault(c => c.Excluded.HasValue)?.Excluded;
+            if (!(excluded ?? row.ExclusionKeys.Any(settings.IsEntryExcluded))) return true;
+        }
+        return false;
+    }
+
     public static void Prune(Database db)
     {
         using var tr = db.TransactionManager.StartTransaction();
         var registry = LegendStore.Load(db, tr);
+        Prune(db, tr, registry);
+        tr.Commit();
+    }
+
+    internal static int Prune(Database db, Transaction tr, LegendRegistry registry)
+    {
         var keep = registry.Legends.SelectMany(d => d.Rows.Concat(d.ApprovedRows).Select(r => r.SampleBlock)
-            .Concat(d.Settings.ManualEntries.Select(m => m.SampleBlock))
+            .Concat(d.Settings.ManualEntries.SelectMany(m => new[] { m.SampleBlock, m.SymbolBlock ?? "" }))
             .Concat(d.Settings.RowChoices.Select(c => c.Example ?? ""))
             .Concat(d.Settings.ExampleOverrides.Values)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var blocks = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
-        using var unused = new ObjectIdCollection();
+        var candidates = new List<ObjectId>();
         foreach (ObjectId id in blocks)
         {
             var block = (BlockTableRecord)tr.GetObject(id, OpenMode.ForRead);
-            if (block.Name.StartsWith("NLCS_ROW_", StringComparison.Ordinal) && !keep.Contains(block.Name)) unused.Add(id);
+            string name = block.Name;
+            if (block.IsDependent || block.IsLayout || block.IsFromExternalReference || keep.Contains(name)) continue;
+            int suffix = name.LastIndexOf('_') + 1;
+            if (name[..suffix] is "NLCS_ROW_" or "NLCS_LEGENDA_" or "NLCS_LEGENDA_SYMBOL_"
+                && Guid.TryParseExact(name[suffix..], "N", out _)) candidates.Add(id);
         }
-        db.Purge(unused);
-        foreach (ObjectId id in unused) tr.GetObject(id, OpenMode.ForWrite).Erase();
-        tr.Commit();
+
+        // geneste definities pas na het buitenblok
+        int removed = 0;
+        while (candidates.Count > 0)
+        {
+            using var unused = new ObjectIdCollection(candidates.ToArray());
+            db.Purge(unused);
+            if (unused.Count == 0) break;
+            foreach (ObjectId id in unused) tr.GetObject(id, OpenMode.ForWrite).Erase();
+            removed += unused.Count;
+            if (candidates.RemoveAll(id => id.IsErased) == 0) break;
+        }
+        return removed;
     }
 }

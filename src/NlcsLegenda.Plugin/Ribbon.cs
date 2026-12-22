@@ -126,6 +126,11 @@ internal static class RibbonBuilder
             ("Kaartvensters", "NLCSLEGENDABRONVENSTER", "Kies de kaartvensters waarvan inhoud en uiterlijk worden overgenomen."),
             ("Xrefs", "NLCSLEGENDAXREFS", "Kiezen welke xrefs meetellen."),
             ("Laagnaam", "NLCSLEGENDALAAGNAAM", "Een NLCS-laagnaam bewerken."));
+        AddPanel(tab, "DWG-bestanden",
+            ("Bronbestanden", "NLCSLEGENDABRONBESTANDEN", "Kies losse DWG’s of ga terug naar de bronnen in deze tekening."),
+            ("Gewijzigde DWG’s", "NLCSLEGENDAGEWIJZIGD", "Controleer losse DWG’s en werk de legenda’s bij als de bron, datum, omschrijvingen of voorbeelden zijn gewijzigd."),
+            ("Opslag", "NLCSLEGENDAOPSLAG", "Bekijk de ruimte per legenda en bron of ruim ongebruikte voorbeelden op."),
+            ("Publiceren", "NLCSLEGENDAPUBLICEREN", "Maak een aparte DWG met de zichtbare legenda’s voor gebruik als xref."));
         AddPanel(tab, "Uitvoer",
             ("Naar model of layout", "NLCSLEGENDAVERPLAATSEN", "Verplaats de legenda met behoud van papiermaten en keuzes."),
             ("Viewport", "NLCSLEGENDAVIEWPORT", "Maak een viewport rond de legenda."),

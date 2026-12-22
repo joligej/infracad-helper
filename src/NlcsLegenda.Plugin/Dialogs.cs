@@ -146,7 +146,17 @@ internal sealed class SettingsDialog : LegendDialog
         tabs.SelectedIndexChanged += (_, _) => navigation.SelectedIndex = tabs.SelectedIndex;
         navigation.SelectedIndex = 0;
         var content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(8) };
-        content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
+        var menuWidth = new ColumnStyle(SizeType.Absolute, 145);
+        content.ColumnStyles.Add(menuWidth);
+        void SizeMenu()
+        {
+            int width = navigation.Items.Cast<string>().Max(item => TextRenderer.MeasureText(item, navigation.Font).Width);
+            menuWidth.Width = width + 24 + navigation.Margin.Horizontal + SystemInformation.VerticalScrollBarWidth;
+            navigation.ItemHeight = Math.Max(32, navigation.Font.Height + 10);
+        }
+        Load += (_, _) => SizeMenu();
+        navigation.FontChanged += (_, _) => SizeMenu();
+        DpiChanged += (_, _) => SizeMenu();
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         content.Controls.Add(navigation, 0, 0);
@@ -249,6 +259,7 @@ internal sealed class SettingsDialog : LegendDialog
         var control = new CheckBox { Text = "Xrefs meenemen", AutoSize = true, ThreeState = true, AutoCheck = false };
         void Refresh()
         {
+            control.Enabled = _settings.SourceFiles.Count == 0;
             var choices = _xrefNames.Count > 0
                 ? _xrefNames.Select(_settings.IsXrefIncluded).ToArray()
                 : new[] { _settings.IncludeXrefLayers }.Concat(_settings.XrefInclusion.Values).ToArray();
@@ -329,17 +340,39 @@ internal sealed class SettingsDialog : LegendDialog
         sources.Controls[0].Controls.Add(xrefs);
         root.Controls.Add(sources);
         var sourceSummary = new Label { AutoSize = true };
-        _resync.Add(() => sourceSummary.Text = _settings.SourceViewportHandles.Count == 0
-            ? "Hele tekening of de opgeslagen objectselectie."
-            : $"{_settings.SourceViewportHandles.Count} kaartvenster(s) gekozen. Overige vensters tellen niet mee.");
-        var pickViews = new Button { Text = "Kaartvensters kiezen…", AutoSize = true, Enabled = _sourcePicker is not null };
+        var pickViews = new Button { Text = "Kaartvensters kiezen…", AutoSize = true };
         pickViews.Click += (_, _) => { _sourcePicker?.Invoke(this, _settings); SyncAll(); };
         var clearViews = new Button { Text = "Kaartgebied wissen", AutoSize = true };
         clearViews.Click += (_, _) => { _settings.SourceViewportHandles.Clear(); SyncAll(); };
-        root.Controls.Add(Group("Kaartgebied", sourceSummary, pickViews, clearViews,
-            BoundCheck("Laagweergave uit de gekozen kaartvensters", () => _settings.UseViewportAppearance, v => _settings.UseViewportAppearance = v),
-            new Label { Text = "Zonder kaartvensters geldt de algemene laagweergave. Laat het overzichtskaartje buiten de bronselectie.", AutoSize = true }));
-        sourceSummary.Text = _settings.SourceViewportHandles.Count == 0 ? "Geen kaartvensters gekozen." : $"{_settings.SourceViewportHandles.Count} kaartvenster(s) gekozen.";
+        var appearance = BoundCheck("Laagweergave uit de gekozen kaartvensters", () => _settings.UseViewportAppearance, v => _settings.UseViewportAppearance = v);
+        var sourceHint = new Label { AutoSize = true };
+        root.Controls.Add(Group("Kaartgebied", sourceSummary, pickViews, clearViews, appearance, sourceHint));
+        void RefreshSources()
+        {
+            int files = _settings.SourceFiles.Count;
+            int views = _settings.SourceViewportHandles.Count;
+            bool local = files == 0;
+            sourceSummary.Text = files switch
+            {
+                1 => "Deze legenda gebruikt één losse DWG.",
+                > 1 => $"Deze legenda gebruikt {files} losse DWG’s.",
+                _ => views switch
+                {
+                    0 => "Hele tekening of de opgeslagen objectselectie.",
+                    1 => "Eén kaartvenster gekozen.",
+                    _ => $"{views} kaartvensters gekozen."
+                }
+            };
+            sourceHint.Text = local
+                ? "Zonder kaartvensters geldt de algemene laagweergave. Laat het overzichtskaartje buiten de bronselectie."
+                : "Kies op het lint Bronbestanden → Tekening om xrefs of kaartvensters te gebruiken.";
+            xrefs.Enabled = local;
+            appearance.Enabled = local;
+            pickViews.Enabled = local && _sourcePicker is not null;
+            clearViews.Enabled = local && views > 0;
+        }
+        _resync.Add(RefreshSources);
+        RefreshSources();
 
         root.Controls.Add(Group("Bijwerken",
             BoundCheck("Binnen het bestaande legendavenster blijven", () => _settings.FitExistingWindow, v => _settings.FitExistingWindow = v),

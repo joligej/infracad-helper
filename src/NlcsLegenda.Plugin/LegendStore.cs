@@ -1,3 +1,7 @@
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
 using Autodesk.AutoCAD.DatabaseServices;
 using NlcsLegenda.Core;
 
@@ -6,99 +10,97 @@ namespace NlcsLegenda.Plugin;
 // metadata en geometrie binnen dezelfde transactie
 internal static class LegendStore
 {
-    private const string RegistryRoot = "NLCSLEGENDA_REGISTRY";
+    internal const string RegistryRoot = "NLCSLEGENDA_REGISTRY";
     private const string RegistryKey = "REGISTRY";
-    private const int ChunkSize = 200;
+    private const int ChunkSize = 127;
+    private static readonly ConditionalWeakTable<Transaction, ReadState> Validated = new();
+    private sealed record ReadState(ObjectId Record, LegendRegistry Registry, HashSet<string> Ids);
 
-    public static LegendRegistry Load(Database db, Transaction tr)
+    private static Xrecord? Record(Database db, Transaction tr)
     {
-        var json = ReadRaw(db, tr);
-        if (json is null)
-            return new LegendRegistry();
-        if (LegendRegistry.TryParse(json, out var reg, out _))
-            return reg;
-        throw new NotSupportedException("Legenda-gegevens zijn onleesbaar of hebben een niet-ondersteunde versie.");
+        var nod = (DBDictionary)tr.GetObject(db.NamedObjectsDictionaryId, OpenMode.ForRead);
+        if (!nod.Contains(RegistryRoot)) return null;
+        var root = (DBDictionary)tr.GetObject(nod.GetAt(RegistryRoot), OpenMode.ForRead);
+        if (!root.Contains(RegistryKey)) throw new NotSupportedException("De legendaregistratie ontbreekt.");
+        return (Xrecord)tr.GetObject(root.GetAt(RegistryKey), OpenMode.ForRead);
     }
 
-    public static bool TryLoad(Database db, Transaction tr, out LegendRegistry registry, out string error)
+    public static LegendRegistry Load(Database db, Transaction tr) => Load(db, tr, out _);
+
+    internal static LegendRegistry Load(Database db, Transaction tr, out long bytes)
     {
-        var json = ReadRaw(db, tr);
-        if (json is null)
+        var record = Record(db, tr);
+        bytes = 0;
+        var registry = new LegendRegistry();
+        if (record is not null)
         {
-            registry = new LegendRegistry();
-            error = string.Empty;
-            return true;
+            var text = new StringBuilder();
+            using var packed = new MemoryStream();
+            using var data = record.Data ?? throw new NotSupportedException("Lege legendaregistratie.");
+            foreach (TypedValue value in data)
+            {
+                if (value.TypeCode == (int)DxfCode.BinaryChunk && value.Value is byte[] part && text.Length == 0)
+                    packed.Write(part);
+                else if (value.TypeCode == (int)DxfCode.Text && value.Value is string s && packed.Length == 0)
+                    text.Append(s);
+                else throw new NotSupportedException("Onbekende gegevens in de legendaregistratie.");
+            }
+            try
+            {
+                if (packed.Length > 0)
+                {
+                    bytes = packed.Length;
+                    registry = LegendArchive.Unpack(packed.GetBuffer().AsSpan(0, (int)bytes));
+                }
+                else
+                {
+                    string json = text.ToString();
+                    bytes = Encoding.UTF8.GetByteCount(json);
+                    if (!LegendRegistry.TryParse(json, out registry, out string error))
+                        throw new NotSupportedException("Ongeldige legendaregistratie. " + error);
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException or ArgumentException)
+            {
+                throw new NotSupportedException("De legendagegevens zijn onleesbaar. " + ex.Message, ex);
+            }
         }
-        return LegendRegistry.TryParse(json, out registry, out error);
+        Validated.AddOrUpdate(tr, new(record?.ObjectId ?? ObjectId.Null, registry, registry.Legends.Select(l => l.Id).ToHashSet()));
+        return registry;
     }
 
-    public static bool Exists(Database db, Transaction tr) => ReadRaw(db, tr) is not null;
+    internal static IReadOnlySet<string> StoredIds(Database db, Transaction tr, LegendRegistry registry) =>
+        Validated.TryGetValue(tr, out var state) && state.Registry == registry ? state.Ids
+            : Load(db, tr).Legends.Select(l => l.Id).ToHashSet();
 
     public static void Save(Database db, Transaction tr, LegendRegistry registry)
     {
-        var existing = ReadRaw(db, tr);
-        if (existing is not null && !LegendRegistry.TryParse(existing, out _, out var err))
-            throw new NotSupportedException(
-                "Bestaande legenda-gegevens zijn onleesbaar of hebben een niet-ondersteunde versie; er wordt niets " +
-                $"overschreven. {err}");
+        var existing = Record(db, tr);
+        if (existing is not null && (!Validated.TryGetValue(tr, out var state)
+            || state.Registry != registry || state.Record != existing.ObjectId))
+            Load(db, tr);
 
-        var nod = (DBDictionary)tr.GetObject(db.NamedObjectsDictionaryId, OpenMode.ForWrite);
-        using var createdRoot = nod.Contains(RegistryRoot) ? null : new DBDictionary();
-        var root = createdRoot ?? (DBDictionary)tr.GetObject(nod.GetAt(RegistryRoot), OpenMode.ForWrite);
-        if (createdRoot is not null)
+        var bytes = LegendArchive.Pack(registry);
+        var chunks = new TypedValue[(bytes.Length + ChunkSize - 1) / ChunkSize];
+        for (int i = 0; i < chunks.Length; i++)
+            chunks[i] = new TypedValue((int)DxfCode.BinaryChunk, bytes[(i * ChunkSize)..Math.Min(bytes.Length, (i + 1) * ChunkSize)]);
+        using var buffer = new ResultBuffer(chunks);
+        if (existing is null)
         {
+            var nod = (DBDictionary)tr.GetObject(db.NamedObjectsDictionaryId, OpenMode.ForWrite);
+            using var root = new DBDictionary();
             nod.SetAt(RegistryRoot, root);
             tr.AddNewlyCreatedDBObject(root, true);
-        }
-
-        using var data = new ResultBuffer(Chunk(registry.ToJson()));
-        if (root.Contains(RegistryKey))
-        {
-            ((Xrecord)tr.GetObject(root.GetAt(RegistryKey), OpenMode.ForWrite)).Data = data;
+            using var record = new Xrecord();
+            root.SetAt(RegistryKey, record);
+            tr.AddNewlyCreatedDBObject(record, true);
+            record.Data = buffer;
         }
         else
         {
-            using var xrec = new Xrecord();
-            root.SetAt(RegistryKey, xrec);
-            tr.AddNewlyCreatedDBObject(xrec, true);
-            xrec.Data = data;
+            existing.UpgradeOpen();
+            existing.Data = buffer;
         }
-    }
-
-    private static string? ReadRaw(Database db, Transaction tr)
-    {
-        var nod = (DBDictionary)tr.GetObject(db.NamedObjectsDictionaryId, OpenMode.ForRead);
-        if (!nod.Contains(RegistryRoot))
-            return null;
-        var root = (DBDictionary)tr.GetObject(nod.GetAt(RegistryRoot), OpenMode.ForRead);
-        if (!root.Contains(RegistryKey))
-            return string.Empty;
-        var xrec = (Xrecord)tr.GetObject(root.GetAt(RegistryKey), OpenMode.ForRead);
-        var sb = new System.Text.StringBuilder();
-        using var data = xrec.Data;
-        if (data is null)
-            return string.Empty;
-        foreach (TypedValue tv in data)
-            if (tv.TypeCode == (int)DxfCode.Text && tv.Value is string s)
-                sb.Append(s);
-        return sb.ToString();
-    }
-
-    private static TypedValue[] Chunk(string json)
-    {
-        var values = new List<TypedValue>();
-        int i = 0;
-        while (i < json.Length)
-        {
-            int len = Math.Min(ChunkSize, json.Length - i);
-            // unicode-tekenparen bij elkaar houden
-            if (i + len < json.Length && char.IsHighSurrogate(json[i + len - 1]))
-                len--;
-            values.Add(new TypedValue((int)DxfCode.Text, json.Substring(i, len)));
-            i += len;
-        }
-        if (values.Count == 0)
-            values.Add(new TypedValue((int)DxfCode.Text, string.Empty));
-        return values.ToArray();
+        Validated.Remove(tr);
     }
 }

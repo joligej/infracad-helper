@@ -19,11 +19,12 @@ internal static class LegendLinetypes
         return true;
     }
 
-    public static ObjectId Resolve(Database db, Transaction tr, ObjectId id)
+    public static ObjectId Resolve(Database db, Transaction tr, ObjectId id, Transaction? read = null)
     {
         if (IsLocal(db, tr, id)) return id;
-        var source = (LinetypeTableRecord)tr.GetObject(id, OpenMode.ForRead);
-        string signature = DrawingAnalyzer.LinetypeSignature(id, tr);
+        read ??= tr;
+        var source = (LinetypeTableRecord)read.GetObject(id, OpenMode.ForRead);
+        string signature = DrawingAnalyzer.LinetypeSignature(id, read);
         var table = (LinetypeTable)tr.GetObject(db.LinetypeTableId, OpenMode.ForRead);
         string name = "NLCS_LT_" + Hash(signature), candidate = name;
         for (int suffix = 2; table.Has(candidate); suffix++)
@@ -39,9 +40,9 @@ internal static class LegendLinetypes
         {
             copy.SetDashLengthAt(i, source.DashLengthAt(i));
             if (source.ShapeStyleAt(i).IsNull) continue;
-            copy.SetShapeStyleAt(i, ResolveStyle(db, tr, source.ShapeStyleAt(i)));
+            copy.SetShapeStyleAt(i, ResolveStyle(db, tr, source.ShapeStyleAt(i), read));
             copy.SetShapeNumberAt(i, source.ShapeNumberAt(i));
-            if (!((TextStyleTableRecord)tr.GetObject(source.ShapeStyleAt(i), OpenMode.ForRead)).IsShapeFile)
+            if (!((TextStyleTableRecord)read.GetObject(source.ShapeStyleAt(i), OpenMode.ForRead)).IsShapeFile)
                 copy.SetTextAt(i, source.TextAt(i));
             copy.SetShapeScaleAt(i, source.ShapeScaleAt(i)); copy.SetShapeRotationAt(i, source.ShapeRotationAt(i));
             copy.SetShapeOffsetAt(i, source.ShapeOffsetAt(i));
@@ -54,10 +55,10 @@ internal static class LegendLinetypes
         return copy.ObjectId;
     }
 
-    private static ObjectId ResolveStyle(Database db, Transaction tr, ObjectId id)
+    private static ObjectId ResolveStyle(Database db, Transaction tr, ObjectId id, Transaction read)
     {
         if (IsLocalStyle(db, tr, id)) return id;
-        var source = (TextStyleTableRecord)tr.GetObject(id, OpenMode.ForRead);
+        var source = (TextStyleTableRecord)read.GetObject(id, OpenMode.ForRead);
         string signature = DrawingAnalyzer.TextStyleContent(source);
         var table = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead);
         if (source.IsShapeFile)

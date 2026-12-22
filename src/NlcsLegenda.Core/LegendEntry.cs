@@ -6,7 +6,7 @@ public sealed class LegendEntry
 {
     public required NlcsStatus Status { get; init; }
 
-    public string? CustomStatusName { get; init; }
+    public string? CustomStatusName { get; set; }
 
     public string StatusGroupId => CustomStatusName ?? Status.ToString();
 
@@ -33,8 +33,8 @@ public sealed class LegendEntry
     public string VariantDetails { get; set; } = "";
     public bool ExcludedBySource { get; set; }
     public bool? SourceExcluded { get; set; }
-    public string SampleBlock { get; init; } = "";
-    public double SampleScale { get; init; } = 1000;
+    public string SampleBlock { get; set; } = "";
+    public double SampleScale { get; set; } = 1000;
     public bool Retained { get; init; }
 
     public IReadOnlyList<string> Netbeheerders { get; init; } = Array.Empty<string>();
@@ -54,10 +54,13 @@ public sealed class LegendEntry
     public bool ShowProviderNames { get; set; } = true;
     public IReadOnlyDictionary<string, string> ProviderLabels { get; set; } = new Dictionary<string, string>();
 
+    internal string? ApprovedDescription { get; set; }
+
     public string DisplayDescription
     {
         get
         {
+            if (ApprovedDescription is not null) return ApprovedDescription;
             var description = Description;
             if (DescriptionSource is DescriptionSource.Catalogus or DescriptionSource.Laagnaam
                 or DescriptionSource.Laagbeschrijving or DescriptionSource.Bloknaam)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.45.0 (2026-12-22)
+
+- Bij **Genereren** kun je losse DWG's kiezen. Met **Bronbestanden** beheer je de koppelingen per legenda.
+- **Gewijzigde DWG’s** controleert de opgeslagen bestanden en werkt de bijbehorende legenda's bij.
+- De legenda's delen één gecomprimeerde brontabel. **Opslag** toont de grootte en de laatste verwerkingstijden. Met **Opschonen** verwijder je ongebruikte legenda- en voorbeeldblokken.
+- Bij een vastgezette legenda blijven de gekozen koppen, omschrijvingen, volgorde en vaste voorbeelden staan. Als er niets aan de weergave verandert, hoeft de plug-in de legenda niet opnieuw te tekenen.
+- **Publiceren** maakt een losse DWG voor gebruik als xref in de kaderbestanden.
+- Bewaar een kopie van je werkbestand bij de overstap. Eerdere versies kunnen de nieuwe opslagvorm niet lezen.
+
 ## 1.44.0 (2026-11-09)
 
 - Symbolen volgen in de legenda hun oorspronkelijke blokstand. De draaiing van een symbool of zijn bron-xref wordt niet meer overgenomen. Schaal en spiegeling blijven behouden.

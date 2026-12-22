@@ -19,6 +19,7 @@ public partial class Commands
 
     private static void PickSourceViews(System.Windows.Forms.Form form, LegendSettings settings)
     {
+        if (settings.SourceFiles.Count > 0) return;
         var db = AcApp.DocumentManager.MdiActiveDocument.Database;
         try
         {
@@ -46,6 +47,12 @@ public partial class Commands
         try
         {
             if (!ResolveMutationTarget(doc.Editor, doc.Database, out var target, pickVerb: "bronvensters kiezen voor")) return;
+            var current = GetTargetSettings(doc.Database, target);
+            if (current.SourceFiles.Count > 0)
+            {
+                doc.Editor.WriteMessage("\nDeze legenda leest losse DWG’s. Kies Bronbestanden > Tekening om kaartvensters te gebruiken.");
+                return;
+            }
             var choice = new PromptKeywordOptions("\nBrongebied [Lijst/Kaartvensters/Toevoegen/HeleTekening]", "Lijst Kaartvensters Toevoegen HeleTekening") { AllowNone = true };
             choice.Keywords.Default = "Lijst";
             var answer = doc.Editor.GetKeywords(choice);
@@ -53,12 +60,6 @@ public partial class Commands
             ObjectId[] selected = Array.Empty<ObjectId>();
             if (answer.StringResult == "Lijst")
             {
-                LegendSettings current;
-                using (var read = doc.Database.TransactionManager.StartTransaction())
-                {
-                    current = LegendStore.Load(doc.Database, read).FindById(target.LegendId)!.Settings.Clone();
-                    read.Commit();
-                }
                 using var dialog = CreateSourceViewDialog(doc.Database, current);
                 if (AcWindows.ShowModalDialog(dialog) != System.Windows.Forms.DialogResult.OK) return;
                 selected = LegendManagement.ResolveHandles(doc.Database, dialog.SelectedHandles, out int missing);
@@ -87,7 +88,7 @@ public partial class Commands
                 throw new InvalidOperationException("De legenda kon niet worden bijgewerkt.");
             LegendStore.Save(doc.Database, tr, registry); tr.Commit();
             PurgePending(doc.Database); doc.Editor.Regen();
-            doc.Editor.WriteMessage("\nBrongebied bewaard; de gekozen kaartvensters zijn ongewijzigd.");
+            doc.Editor.WriteMessage("\nBrongebied opgeslagen. De kaartvensters zelf zijn ongewijzigd.");
         }
         catch (System.Exception ex) when (!ExceptionSafety.IsFatal(ex)) { doc.Editor.WriteMessage("\nBrongebied niet gewijzigd: " + ex.Message); }
     }

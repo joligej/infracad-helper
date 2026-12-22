@@ -16,6 +16,24 @@ desgewenst hoeveelheden toe, en werkt de legenda bij wanneer het ontwerp verande
 
 *Overzicht met demonstratiegegevens.*
 
+## Eén legendabestand voor meerdere bladen
+
+Vanaf **versie 1.45.0** kun je [losse DWG's als bron kiezen](docs/handleiding.md#losse-dwgs-als-bron)
+zonder ze als xref te laden. Heb je alleen de riolering aangepast? Met
+[Gewijzigde DWG’s](docs/handleiding.md#gewijzigde-bronbestanden) werk je de
+legenda's bij die de rioleringstekening gebruiken.
+
+Bewaar je keuzes in het werkbestand. Met [Publiceren](docs/handleiding.md#publiceren-als-dwg)
+maak je een lichte DWG die je als xref in de kaderbestanden hangt. Bij een
+wijziging publiceer je opnieuw onder dezelfde naam en herlaad je de xref.
+
+In de [praktijkproef met 37 legenda’s](docs/prestaties.md) ging het werkbestand
+na opschonen van 34,86 naar 3,80 MB. De publicatie voor de kaderbestanden
+was 0,81 MB.
+
+**Bewaar een kopie voordat je overstapt.** Oudere versies kunnen de
+[nieuwe opslagvorm](docs/handleiding.md#opslag-en-opschonen) niet lezen.
+
 ## Beginnen
 
 1. Installeer de MSI uit de laatste release en herstart AutoCAD of Civil 3D.
@@ -26,7 +44,9 @@ desgewenst hoeveelheden toe, en werkt de legenda bij wanneer het ontwerp verande
 Nog geen brongegevens? Je kunt de lege legenda alvast plaatsen en daarna xrefs kiezen.
 Met **Blanco** begin je bewust zonder automatische regels.
 
-Typen kan ook: begin met `NLCSLEGENDA`. **Help** in het lint opent de volledige offline handleiding. Met **F1** krijg je uitleg bij het actieve commando of instellingenonderdeel.
+Je kunt ook `NLCSLEGENDA` typen. **Help** op het lint opent de offline
+handleiding. Met **F1** krijg je uitleg bij het actieve commando of de
+instellingen die je op dat moment bekijkt.
 
 Nieuw met de plug-in? Begin bij [Je eerste legenda](docs/handleiding.md#eerste-legenda).
 Werk je in een kaderbestand met xrefs, volg dan de

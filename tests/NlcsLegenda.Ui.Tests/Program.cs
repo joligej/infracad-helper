@@ -42,6 +42,15 @@ internal static partial class Program
             DiagnosticRun.Execute(CheckOverviewFatalError, Errors.Add);
             DiagnosticRun.Execute(CheckSoftwareUpdates, Errors.Add);
             DiagnosticRun.Execute(CheckOfflineHelp, Errors.Add);
+            using (var storage = new UpdatePreviewDialog("Opslag", Array.Empty<LegendChange>(), inspectionOnly: true, storage: true))
+                Check(storage.CurrentHelpTopic == "handleiding--opslag-en-opschonen", "Opslag opent de eigen hulp");
+            using (var changed = new UpdatePreviewDialog("Legenda", Array.Empty<LegendChange>(), changedOnly: true))
+            {
+                Check(changed.CurrentHelpTopic == "handleiding--gewijzigde-bronbestanden", "Gewijzigde DWG’s opent de eigen hulp");
+                const string source = @"C:\Bronnen\Ondergrond\Riool|B-RI-LEIDING-VRIJVERVAL-G";
+                var wrapped = UpdatePreviewDialog.WrapLabel(source, changed.Font, 115);
+                Check(wrapped.Contains('\n') && wrapped.Replace("\n", "") == source, "Lang bronpad past zonder tekens te verliezen");
+            }
             DiagnosticRun.Execute(CheckTreeImagesDisposed, Errors.Add);
             DiagnosticRun.Execute(CheckOwnedFontsDisposed, Errors.Add);
             DiagnosticRun.Execute(CheckManagedChoices, Errors.Add);
@@ -152,6 +161,7 @@ internal static partial class Program
             "NLCSLEGENDAVASTZETTEN", "NLCSLEGENDAVOORBEELDKOPPELEN", "NLCSLEGENDAVERGELIJKEN", "NLCSLEGENDAVERPLAATSEN",
             "NLCSLEGENDASAMENSTELLEN", "NLCSLEGENDAOMSCHRIJVINGEN", "NLCSLEGENDATEKST",
             "NLCSLEGENDASTATUS", "NLCSLEGENDAXREFS", "NLCSLEGENDALAAGNAAM",
+            "NLCSLEGENDABRONBESTANDEN", "NLCSLEGENDAGEWIJZIGD", "NLCSLEGENDAOPSLAG", "NLCSLEGENDAPUBLICEREN",
             "NLCSLEGENDAVIEWPORT", "NLCSLEGENDAEXPORT", "NLCSLEGENDABATCH",
             "NLCSLEGENDAOPTIES", "NLCSLEGENDASTANDAARD", "NLCSLEGENDAPRESET",
             "NLCSLEGENDABEHEER", "NLCSLEGENDAELEMENT", "NLCSLEGENDACONFIG", "NLCSLEGENDAHELP", "NLCSLEGENDAUPDATES" };

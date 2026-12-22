@@ -55,9 +55,11 @@ internal static class ManagedLegendExamples
                 entities.AddRange(((BlockTableRecord)tr.GetObject(root.BlockTableRecord, OpenMode.ForRead)).Cast<ObjectId>().Select(i => tr.GetObject(i, OpenMode.ForRead)).OfType<Entity>());
             else if (tr.GetObject(id, OpenMode.ForRead) is Entity entity) entities.Add(entity);
         }
+        var byKey = entities.SelectMany((entity, index) => LegendManagement.ReadRowKeys(entity, tr)
+            .Select(key => (key, index))).ToLookup(p => p.key, p => p.index, StringComparer.OrdinalIgnoreCase);
         foreach (var row in saved)
         {
-            var members = entities.Where(e => LegendManagement.ReadRowKeys(e, tr).Intersect(row.ExclusionKeys, StringComparer.OrdinalIgnoreCase).Any()).ToArray();
+            var members = row.ExclusionKeys.SelectMany(key => byKey[key]).Distinct().Order().Select(i => entities[i]).ToArray();
             if (members.Length == 0) continue;
             var description = members.OfType<MText>().Where(t => t.Layer == definition.Settings.TextLayer).OrderBy(t => t.Location.X).FirstOrDefault();
             if (description is not null) row.Description = description.Text;
@@ -69,6 +71,8 @@ internal static class ManagedLegendExamples
 
     public static AnalysisResult Prepare(Database db, Transaction tr, LegendDefinition definition, AnalysisResult analysis)
     {
+        using var sources = new LinkedLegendExamples.Sources(db, tr, definition.Settings);
+        var index = new LegendMatches(definition.Rows, analysis.Entries);
         foreach (var entry in analysis.Entries)
         {
             var manual = definition.Settings.ManualEntries.FirstOrDefault(m => m.ToLegendEntry().Element == entry.Element);
@@ -76,7 +80,7 @@ internal static class ManagedLegendExamples
             {
                 try
                 {
-                    var source = LinkedLegendExamples.Resolve(db, tr, link);
+                    var source = sources.Read(link);
                     entry.SourceDisplay = source.Display;
                     entry.SourceAppearance = System.Text.Json.JsonSerializer.Serialize(source.Display);
                     entry.VariantDetails += " Gekoppeld: " + link.Label + (link.Component.Length > 0 ? " · " + link.Component : "") + ".";
@@ -84,9 +88,10 @@ internal static class ManagedLegendExamples
                 catch (System.Exception ex) when (!ExceptionSafety.IsFatal(ex)) { entry.SourceNotice += " Verwachte bronkoppeling niet beschikbaar: " + ex.GetBaseException().Message; }
             }
             if (!entry.CanFollowSource) entry.VariantDetails += " Eigen voorbeeld zonder bronkoppeling.";
-            var matches = definition.Rows.Where(r => LegendComposition.Matches(r, entry)).Take(2).ToArray();
-            var previous = matches.Length == 1 ? matches[0] : null;
-            if (previous is not null) entry.ApprovedRowId = previous.Id;
+            var matches = index.For(entry);
+            var previous = matches.Count == 1 ? matches[0] : null;
+            if (previous is not null && (index.For(previous).Count == 1 || previous.OrderKey == LegendOrder.Key(entry)))
+                entry.ApprovedRowId = previous.Id;
             entry.CapturedSampleBlock = previous?.SampleBlock ?? entry.SampleBlock;
             entry.CapturedSampleScale = previous?.Scale ?? entry.SampleScale;
             string sample = entry.SampleBlock;

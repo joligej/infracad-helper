@@ -43,6 +43,7 @@ public sealed class LegendDefinition
     public List<SavedLegendRow> ApprovedRows { get; set; } = new();
     public List<SheetComparisonException> ComparisonExceptions { get; set; } = new();
 
+    public string SourceStamp { get; set; } = "";
     public string SpaceHandle { get; set; } = "";
     public double WindowWidthMm { get; set; }
     public double WindowHeightMm { get; set; }
@@ -51,7 +52,7 @@ public sealed class LegendDefinition
 
     public LegendDefinition Clone() => new()
     {
-        Id = Id, SpaceHandle = SpaceHandle, WindowWidthMm = WindowWidthMm, WindowHeightMm = WindowHeightMm,
+        Id = Id, SourceStamp = SourceStamp, SpaceHandle = SpaceHandle, WindowWidthMm = WindowWidthMm, WindowHeightMm = WindowHeightMm,
         Name = Name, CompositionLocked = CompositionLocked,
         ApprovedRows = ApprovedRows.Select(r => r.Clone()).ToList(),
         ComparisonExceptions = ComparisonExceptions.ToList(),

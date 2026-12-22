@@ -15,18 +15,18 @@ public partial class Commands
         return AcWindows.ShowModalDialog(dialog) == System.Windows.Forms.DialogResult.OK;
     }
 
-    private static IReadOnlyList<LegendChange> PreviewChanges(Database db, LegendDefinition definition)
+    private static IReadOnlyList<LegendChange> PreviewChanges(Database db, LegendDefinition definition, LegendRegistry? stored = null)
     {
         using var tr = db.TransactionManager.StartTransaction();
-        var registry = LegendStore.Load(db, tr);
+        var registry = stored ?? LegendStore.Load(db, tr);
         var working = definition.Clone();
-        var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
+        var excluded = working.Settings.SourceFiles.Count == 0 ? LegendManagement.CollectManagedIds(db, tr, registry) : null;
         var selected = working.Scope == LegendScope.Selection && working.Settings.SourceViewportHandles.Count == 0 ? LegendManagement.ResolveHandles(db, working.SourceHandles, out _) : null;
         var analysis = DrawingAnalyzer.Analyze(db, tr, working.Settings, selected, DescriptionCatalog.Default(), excluded, trackSuppressedContents: working.Settings.RetainMissingRows);
         LegendRowSamples.Seed(db, tr, working, analysis);
         analysis = ManagedLegendExamples.Prepare(db, tr, working, analysis);
-        analysis = LegendRowSamples.Retain(analysis, working);
-        var composition = LegendComposition.Apply(working, analysis.Entries);
+        analysis = LegendRowSamples.Retain(analysis, working, refresh: true);
+        var composition = LegendComposition.Apply(working, analysis.Entries, refresh: true);
         return LegendUpdatePlan.Compare(working.Rows, composition.Entries).Concat(composition.Notices).Concat(analysis.Coverage).ToArray();
     }
 

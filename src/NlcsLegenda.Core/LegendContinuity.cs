@@ -55,12 +55,12 @@ public static class LegendContinuity
                 if (remap.TryGetValue(merge.MainKey, out var main) && main.Count == 1) merge.MainKey = main[0];
             }
         }
+        var changed = new Dictionary<string, SourceRow>(StringComparer.Ordinal);
         foreach (var row in entries.Where(e => e.Sources.Count > 0).Select(SourceRow.From))
-        {
-            history.RemoveAll(old => old.SelectionKey == row.SelectionKey);
-            history.Add(row);
-        }
-        // verdwenen bronnen bewaren; vervangen voorgangers niet eindeloos opstapelen
+            changed[row.SelectionKey] = row;
+        history.RemoveAll(old => changed.ContainsKey(old.SelectionKey));
+        history.AddRange(changed.Values);
+        // verdwenen bronnen bewaren
         var currentIds = entries.SelectMany(e => e.Sources).SelectMany(s => s.IdentityKeys.Select(id => (id, s.Status, s.Type))).ToHashSet();
         var keysNow = entries.Select(LegendSettings.SelectionKey).ToHashSet();
         history.RemoveAll(r => !keysNow.Contains(r.SelectionKey) && r.Sources.Count > 0

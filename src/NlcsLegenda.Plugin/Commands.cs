@@ -108,14 +108,16 @@ public partial class Commands
             using (var tr = db.TransactionManager.StartTransaction())
             {
                 var registry = LegendStore.Load(db, tr);
-                var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
+                var excluded = settings.SourceFiles.Count == 0 ? LegendManagement.CollectManagedIds(db, tr, registry) : null;
                 if (!blank) ed.WriteMessage("\nBronnen lezen...");
+                var timer = System.Diagnostics.Stopwatch.StartNew();
                 var analysis = blank ? new AnalysisResult()
                     : DrawingAnalyzer.Analyze(db, tr, settings, selection, DescriptionCatalog.Default(), excluded);
                 if (analysis.Entries.Count == 0 && !blank)
                     ed.WriteMessage("\nNog geen regels gevonden. De lege legenda kan worden geplaatst; kies daarna bronnen via Instellingen of voeg eigen regels toe via Samenstellen.");
                 ReportAnalysis(ed, analysis);
 
+                long analysisMs = timer.ElapsedMilliseconds;
                 ed.WriteMessage($"\nLegenda tekenen ({analysis.Entries.Count} regels)...");
                 var savedRows = new List<SavedLegendRow>();
                 btrId = LegendBuilder.BuildBlock(db, tr, analysis, settings, out _, out var issues,
@@ -131,6 +133,7 @@ public partial class Commands
                 LegendBuilder.AppendEntity(ms, br);
                 tr.AddNewlyCreatedDBObject(br, true);
 
+                timer.Stop();
                 var jig = new LegendJig(br);
                 var result = ed.Drag(jig);
                 if (result.Status != PromptStatus.OK)
@@ -142,12 +145,14 @@ public partial class Commands
                 else
                 {
                     var def = PlaceLegendAtPoint(
-                        tr, db, registry, settings, selection, btrId, br, jig.Position);
+                        tr, db, registry, settings, selection, btrId, br, jig.Position, save: false);
                     def.Rows = savedRows;
+                    def.SourceStamp = issues.Count == 0 ? analysis.SourceStamp : "";
+                    LegendTimings.Record(db, def.Id, timer.ElapsedMilliseconds - analysisMs, $"analyse {analysisMs} ms, getekend");
                     if (blank) LegendComposition.Lock(def);
                     LegendStore.Save(db, tr, registry);
                     if (blank) ed.WriteMessage("\nBlanco legenda: eigen regels kun je direct toevoegen. Automatische regels blijven voorstellen tot je ze goedkeurt via Samenstelling vastzetten.");
-                    ed.WriteMessage($"\n\"{def.Name}\" geplaatst ({def.Scope.ToDisplay()}).");
+                    ed.WriteMessage($"\n\"{def.Name}\" geplaatst ({SourceLabel(def)}).");
                 }
                 tr.Commit();
             }
@@ -186,10 +191,10 @@ public partial class Commands
                 var managed = LegendManagement.CollectManagedIds(db, tr, registry);
                 foreach (var legend in registry.Legends)
                 {
-                    var selection = legend.Scope == LegendScope.Selection
+                    var selection = legend.Scope == LegendScope.Selection && legend.Settings.SourceFiles.Count == 0
                         ? LegendManagement.ResolveHandles(db, legend.SourceHandles, out _)
                             .Where(id => !managed.Contains(id)).ToArray() : null;
-                    sb.Append($"\n\n{legend.Name} — {legend.Scope.ToDisplay()}");
+                    sb.Append($"\n\n{legend.Name} — {SourceLabel(legend)}");
                     if (selection is { Length: 0 })
                     {
                         sb.Append("\nDe bronselectie bevat geen bestaande objecten meer.");
@@ -255,7 +260,7 @@ public partial class Commands
                 var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
                 if (target is not null)
                 {
-                    ObjectId[]? selection = target.Scope == LegendScope.Selection
+                    ObjectId[]? selection = target.Scope == LegendScope.Selection && target.Settings.SourceFiles.Count == 0
                         ? LegendManagement.ResolveHandles(db, target.SourceHandles, out _)
                             .Where(id => !excluded.Contains(id)).ToArray()
                         : null;
@@ -649,7 +654,7 @@ public partial class Commands
             {
                 var registry = LegendStore.Load(db, tr);
                 var def = registry.FindById(target.Id) ?? target;
-                result = BuildManagedLegend(db, tr, registry, def, out rows, out note);
+                result = BuildManagedLegend(db, tr, registry, def, out rows, out note, refresh: true);
                 if (result == UpdateResult.Updated)
                     LegendStore.Save(db, tr, registry);
                 tr.Commit();
@@ -1158,6 +1163,12 @@ public partial class Commands
             if (!ResolveMutationTarget(ed, db, out var target)) { ed.WriteMessage("\nGeannuleerd."); return; }
             var settings = GetTargetSettings(db, target);
 
+            if (settings.SourceFiles.Count > 0)
+            {
+                ed.WriteMessage("\nDeze legenda leest losse DWG’s. Kies Bronbestanden > Tekening om xrefs te gebruiken.");
+                return;
+            }
+
             while (true)
             {
                 ed.WriteMessage("\nXrefs meenemen:");
@@ -1355,6 +1366,7 @@ public partial class Commands
         }
         if (!ResolvePresetTarget(ed, db, out var target, "Profiel laden naar", "laden naar"))
         { ed.WriteMessage("\nGeannuleerd."); return; }
+        settings.SourceFiles = GetTargetSettings(db, target).SourceFiles.ToList();
         if (ApplyTargetSettings(ed, db, target, settings, "Profiel") is null)
             ed.WriteMessage($"\nProfiel \"{names[idx]}\" geladen naar {target.ContextLabel}.");
     }
@@ -4144,6 +4156,7 @@ public partial class Commands
     {
         var parts = new List<string>
         {
+            s.SourceFiles.Count switch { 0 => "tekening", 1 => "1 bronbestand", int n => $"{n} bronbestanden" },
             $"schaal 1:{s.Scale:0}",
             $"tekst {OnOff(s.IncludeText)}",
             $"koppen {OnOff(s.IncludeGroupHeaders)}",
@@ -4165,7 +4178,8 @@ public partial class Commands
             ed.WriteMessage($"\nHuidig: {OptionsSummary(s)}");
             var pko = new PromptKeywordOptions("\nOpties");
             pko.Keywords.Add("Schaal");
-            pko.Keywords.Add("Tekst", "TEkst", "TEkst");
+            pko.Keywords.Add("Tekst", "TEKSt", "TEKSt");
+            if (s.SourceFiles.Count > 0 || selection != null) pko.Keywords.Add("Tekening", "TEKEning", "TEKEning");
             pko.Keywords.Add("Algemeen");
             pko.Keywords.Add("Groepskoppen");
             pko.Keywords.Add("Hoofdgroepen", "HOOfdgroepen", "HOOfdgroepen");
@@ -4179,7 +4193,8 @@ public partial class Commands
             pko.Keywords.Add("Elementsoorten");
             pko.Keywords.Add("Uitkiezen");
             pko.Keywords.Add("Instellingen");
-            pko.Keywords.Add("Beschrijvingen");
+            pko.Keywords.Add("Beschrijvingen", "BESChrijvingen", "BESChrijvingen");
+            pko.Keywords.Add("Bestanden", "BESTanden", "BESTanden");
             pko.Keywords.Add("Blanco", "BLanco", "BLanco");
             pko.Keywords.Add("Plaatsen");
             pko.Keywords.Default = "Plaatsen";
@@ -4214,12 +4229,28 @@ public partial class Commands
                 case "Volgorde": PromptSortMode(ed, s); break;
                 case "Filteren": PromptStatusFilter(ed, s); break;
                 case "Elementsoorten": PromptDrawTypeFilter(ed, s); break;
-                case "Uitkiezen": selection = PromptSelection(ed) ?? selection; break;
+                case "Uitkiezen":
+                    if (PromptSelection(ed) is { } chosen) { selection = chosen; s.SourceFiles.Clear(); }
+                    break;
+                case "Tekening":
+                    s.SourceFiles.Clear();
+                    s.SourceViewportHandles.Clear();
+                    selection = null;
+                    break;
+                case "Bestanden":
+                    if (ChooseFiles() is { } paths)
+                    {
+                        selection = null;
+                        s.SourceFiles = paths;
+                        Changed(ed, paths.Count == 1 ? "1 bronbestand" : $"{paths.Count} bronbestanden");
+                    }
+                    break;
                 case "Instellingen": EditSettingsDialog(ed, s); break;
                 case "Beschrijvingen": EditDescriptionsDialog(ed, s); break;
                 case "Blanco":
                     blank = true;
                     selection = null;
+                    s.SourceFiles.Clear();
                     s.ManualEntries.Clear();
                     s.BlankEntries.Clear();
                     return true;

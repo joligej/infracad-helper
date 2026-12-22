@@ -6,6 +6,35 @@ Controleer eerst of je de juiste legenda bewerkt. Elke legenda bewaart haar
 eigen bronnen en instellingen. Gebruik voor een bestaande legenda **Lokale
 instellingen**. Een wijziging aan **Globale standaard** geldt voor nieuwe legenda's.
 
+## De publicatie mist een aanvulling
+
+Controleer in het werkbestand of de tekst of arcering bij de legenda hoort.
+Losse objecten gaan niet mee. Neem een losse regel met tekst en voorbeeld
+eerst op via **Regel overnemen**. Controleer ook of de laag aanstaat, ontdooid
+is en mag worden geplot.
+
+Ontbreekt de hele legenda? Zie je die op het blad door een viewport, kies
+dan bij **Publiceren** voor **Model**. Kies **Layout** als de legenda in
+papierruimte op het huidige blad staat.
+
+## Gewijzigde DWG’s slaat mijn legenda over
+
+**Gewijzigde DWG’s** controleert legenda's die losse DWG's gebruiken. Sla de
+brontekening op en controleer via **Bronbestanden** het pad op de opdrachtregel.
+Is het bestand verplaatst, kies dan **Vervangen**. Selecteer ook de andere
+bestanden die bij deze legenda horen.
+
+Gebruik je de tekening als xref in het werkbestand? Herlaad de xref en kies
+**Bijwerken**. Wil je alle legenda's opnieuw opbouwen, kies dan **Legenda's → Alles**.
+
+## Het werkbestand blijft groot na opschonen
+
+De getoonde grootte betreft alleen de gegevens van de plug-in. Kies
+**Opslag → Opschonen** en sla de tekening met `SAVEAS` onder een nieuwe naam op.
+Vergelijk beide DWG's in de Verkenner.
+Voor de kaderbestanden is [een publicatie](handleiding.md#publiceren-als-dwg)
+vaak voldoende. Bewaar ook het bewerkbare bestand.
+
 ## Er zijn geen regels, maar ik wil wel instellingen aanpassen
 
 Plaats de lege legenda met **Genereren**. Dat kan ook als er geen brongegevens
@@ -18,12 +47,13 @@ als je de legenda automatisch wilt laten vullen.
 
 ## Een regel ontbreekt of hoort er niet bij
 
-Gebruik **Controleren** (`NLCSLEGENDAELEMENT`) en wijs een bronobject aan.
+Kun je het bronobject in de tekening aanwijzen? Kies dan **Controleren**
+(`NLCSLEGENDAELEMENT`) en klik op het object.
 De melding noemt onder meer status, hoofdgroep, elementsoort, zichtbaarheid,
 xref-keuze en handmatige uitsluiting. Controleer dat je de juiste legenda bewerkt.
 
 Onder **Lokale instellingen → Bronnen en inhoud** schakelt **Xrefs meenemen**
-alle bronnen in of uit en vervangt het eerdere uitzonderingen. Kies **Xrefs…**
+alle xrefs in of uit en vervangt het eerdere uitzonderingen. Kies **Xrefs…**
 om koppelingen apart te kiezen. Een uitgeschakelde bovenliggende xref sluit ook
 de geneste inhoud uit. Herlaad gewijzigde xrefs voordat je de legenda bijwerkt.
 
@@ -80,9 +110,12 @@ maken zonder ook de papiermaten te controleren.
 
 ## De kleur of het lijnpatroon wijkt af van de kaart
 
-Controleer eerst of de legenda de algemene laagweergave of de weergave van
-gekozen kaartvensters gebruikt. Een kleurafwijking binnen een viewport kan
-verschillen van de algemene laagkleur.
+Lees je een losse DWG uit, controleer dan de laagkleur in die DWG. Een
+aanpassing die je alleen in het kaderbestand hebt gedaan, zie je terug als
+je met de xref in dat bestand werkt.
+
+Gebruik je al een xref, controleer dan of de legenda de algemene laagweergave
+of de weergave van de gekozen kaartvensters volgt. Die kunnen verschillen.
 
 Bekijk daarna de regel in **Overzicht**. Een bewust vastgezet voorbeeld of
 een zelf gekozen bibliotheekvoorbeeld kan een eigen weergave hebben. Kies

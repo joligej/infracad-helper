@@ -30,9 +30,10 @@ internal static class LinkedLegendExamples
     internal static LegendObjectLink Find(Database db, Transaction tr, IReadOnlyList<LegendSource> sources)
     {
         var path = new HashSet<ObjectId>();
+        var candidates = sources.ToLookup(s => s.Id);
         LegendObjectLink? Walk(ObjectId blockId, List<ObjectId> chain, string xref, string drawing)
         {
-            if (!path.Add(blockId) || path.Count > 30) return null;
+            if (path.Count >= 30 || !path.Add(blockId)) return null;
             try
             {
                 var block = (BlockTableRecord)tr.GetObject(blockId, OpenMode.ForRead);
@@ -41,7 +42,7 @@ internal static class LinkedLegendExamples
                 {
                     if (id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not Entity entity) continue;
                     string key = xref.ToUpperInvariant() + ":" + id.NonForwardedHandle;
-                    if (sources.Any(s => s.Id == key && (s.DrawingId.Length == 0 || s.DrawingId == drawing)))
+                    if (candidates[key].Any(s => s.DrawingId.Length == 0 || s.DrawingId == drawing))
                         return Create(db, tr, id, chain.AsEnumerable().Reverse());
                     if (entity is not BlockReference reference) continue;
                     var child = (BlockTableRecord)tr.GetObject(reference.BlockTableRecord, OpenMode.ForRead);
@@ -58,6 +59,56 @@ internal static class LinkedLegendExamples
         }
         return Walk(SymbolUtilityServices.GetBlockModelSpaceId(db), new(), "", db.FingerprintGuid.ToString())
             ?? throw new InvalidOperationException("Het gekozen bronvoorbeeld is niet meer beschikbaar. Kies het opnieuw via Gekoppeld voorbeeld.");
+    }
+
+    internal static LegendObjectLink FindFile(LegendSettings settings, IReadOnlyList<LegendSource> sources)
+    {
+        foreach (var file in settings.SourceFiles)
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(file);
+            var candidates = sources.Where(s => name.Equals(LayerNaming.SourceName(s.Layer), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (candidates.Count == 0) continue;
+            using var db = SourceFile.Open(file);
+            using var tr = db.TransactionManager.StartTransaction();
+            var local = candidates.Where(s => s.DrawingId == db.FingerprintGuid + ":" + name.ToUpperInvariant())
+                .Select(s => s with { Id = ":" + s.SourceHandle, DrawingId = db.FingerprintGuid }).ToList();
+            if (local.Count == 0) continue;
+            var link = Find(db, tr, local);
+            Resolve(db, tr, link);
+            link.SourceName = name;
+            link.Label = name + "|" + link.Label;
+            return link;
+        }
+        throw new InvalidOperationException("Kies een object uit een van de gekoppelde DWG's.");
+    }
+
+    internal sealed class Sources(Database host, Transaction transaction, LegendSettings settings) : IDisposable
+    {
+        private readonly ResourceScope _resources = new();
+        private readonly Dictionary<string, (Database Db, Transaction Read)> _files = new(StringComparer.OrdinalIgnoreCase);
+
+        public LinkedSource Read(LegendObjectLink link)
+        {
+            if (link.SourceName.Length == 0) return Resolve(host, transaction, link);
+            if (!_files.TryGetValue(link.SourceName, out var file))
+            {
+                string path = settings.SourceFiles.FirstOrDefault(p => string.Equals(System.IO.Path.GetFileNameWithoutExtension(p),
+                    link.SourceName, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidOperationException($"Het bronbestand {link.SourceName} is niet gekoppeld.");
+                var db = _resources.Own(SourceFile.Open(path));
+                file = (db, _resources.Own(db.TransactionManager.StartTransaction()));
+                _files.Add(link.SourceName, file);
+            }
+            var source = Resolve(file.Db, file.Read, link);
+            if (source.Style.LinetypeIdentity != "Continuous")
+            {
+                var types = (LinetypeTable)file.Read.GetObject(file.Db.LinetypeTableId, OpenMode.ForRead);
+                source.Style.FileLinetype = SourceFile.From(types[source.Style.Linetype]);
+            }
+            return source;
+        }
+
+        public void Dispose() => _resources.Dispose();
     }
 
     internal static LinkedSource Resolve(Database db, Transaction tr, LegendObjectLink link)
@@ -117,10 +168,11 @@ internal static class LinkedLegendExamples
 
     internal static void Refresh(Database db, Transaction tr, LegendDefinition definition)
     {
+        using var sources = new Sources(db, tr, definition.Settings);
         foreach (var manual in definition.Settings.ManualEntries.Where(m => m.Link is not null && m.ExampleMode == ExampleMode.FollowSource))
         {
             LinkedSource source;
-            try { source = Resolve(db, tr, manual.Link!); }
+            try { source = sources.Read(manual.Link!); }
             catch (System.Exception ex) when (!ExceptionSafety.IsFatal(ex)) { continue; }
             manual.SampleBlock = Capture(db, tr, source, manual.Link!, definition.Settings);
             manual.SymbolBlock = manual.SampleBlock; manual.SampleScale = definition.Settings.Scale;
@@ -138,7 +190,8 @@ internal static class LinkedLegendExamples
     {
         string result;
         if (link.Component.Length == 0)
-            result = LegendRowSamples.Capture(db, tr, new[] { source.Entity.ObjectId }, source.Style, source.Layer, source.ViewportId, source.Orientation?.Transform, source.Orientation?.PlacementTransforms);
+            result = LegendRowSamples.Capture(db, tr, new[] { source.Entity.ObjectId }, source.Style, source.Layer, source.ViewportId, source.Orientation?.Transform,
+                source.Orientation?.PlacementTransforms, link.SourceName.Length > 0 ? source.Entity : null);
         else
         {
             var blocks = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForWrite);

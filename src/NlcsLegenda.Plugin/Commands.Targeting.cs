@@ -38,7 +38,7 @@ public partial class Commands
         }
         if (reg.Legends.Count == 0)
         {
-            ed.WriteMessage("\nGeen legenda aanwezig. Plaats eerst een legenda, of kies Globale standaard voor nieuwe legenda's.");
+            ed.WriteMessage("\nGeen legenda aanwezig. Kies Genereren om een legenda te plaatsen. Voor losse DWG’s kies je daar Bestanden.");
             return false;
         }
         var def = ResolveTargetLegend(ed, db, reg, pickVerb);

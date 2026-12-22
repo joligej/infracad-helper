@@ -9,12 +9,14 @@ internal sealed class KlicSourceMetadata : IDisposable
     private readonly Dictionary<Database, Source> _sources = new();
     private readonly KlicOptions _options;
     private readonly Database _database;
+    private readonly Database _mapDatabase;
     private readonly Transaction _transaction;
 
-    public KlicSourceMetadata(KlicOptions options, Database database, Transaction transaction)
+    public KlicSourceMetadata(KlicOptions options, Database database, Transaction transaction, Database? mapDatabase = null)
     {
         _options = options;
         _database = database;
+        _mapDatabase = mapDatabase ?? database;
         _transaction = transaction;
     }
 
@@ -23,7 +25,7 @@ internal sealed class KlicSourceMetadata : IDisposable
         var database = entity.ObjectId.OriginalDatabase;
         var ownerTransaction = database == _database ? _transaction : null;
         if (!_sources.TryGetValue(database, out var source))
-            _sources.Add(database, source = new Source(database, ownerTransaction, _database));
+            _sources.Add(database, source = new Source(database, ownerTransaction, _mapDatabase));
         string handle = entity.ObjectId.NonForwardedHandle.ToString();
         if (!source.Objects.TryGetValue(handle, out var data))
         {

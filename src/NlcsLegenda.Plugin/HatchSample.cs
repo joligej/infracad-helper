@@ -28,6 +28,7 @@ public sealed class HatchSample
 {
     private sealed record PatternLine(double Angle, double X, double Y, double OffsetX, double OffsetY, double[] Dashes);
 
+    [System.Text.Json.Serialization.JsonInclude]
     private PatternLine[] _definition = Array.Empty<PatternLine>();
 
     internal string DefinitionSignature(double factor, double? rotation = null)
@@ -42,10 +43,21 @@ public sealed class HatchSample
         }.Concat(line.Dashes.Select(d => d * factor)).Select(Number))));
     }
 
+    [System.Text.Json.Serialization.JsonInclude]
     internal string SourceXref { get; set; } = string.Empty;
+
+    [System.Text.Json.Serialization.JsonInclude]
+    internal SourceFile? File { get; private set; }
+    internal bool HasSource => File is not null || !SourceId.IsNull;
+    internal void Detach()
+    {
+        if (!IsSolid) File = SourceFile.From(SourceId);
+        SourceId = ObjectId.Null;
+    }
 
     internal ObjectId SourceId { get; private set; }
 
+    [System.Text.Json.Serialization.JsonInclude]
     internal Matrix3d SourceTransform { get; private set; } = Matrix3d.Identity;
 
     public string PatternName { get; set; } = "SOLID";
