@@ -1,5 +1,3 @@
-using System.Drawing;
-using System.Windows.Forms;
 using NlcsLegenda.Core;
 
 namespace NlcsLegenda.Plugin;
@@ -26,6 +24,14 @@ internal class LegendDialog : Form
             yield return child;
             foreach (var descendant in Descendants(child)) yield return descendant;
         }
+    }
+
+    protected static Button AddButton(Control parent, string text, Action onClick)
+    {
+        var button = new Button { Text = text, AutoSize = true };
+        parent.Controls.Add(button);
+        button.Click += (_, _) => onClick();
+        return button;
     }
 
     protected T Own<T>(T resource) where T : IDisposable => _resources.Own(resource);
@@ -82,13 +88,13 @@ internal sealed class DialogSaveState : IDisposable
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 100 };
     private string _saved;
 
-    public DialogSaveState(ButtonBar buttons, Func<string> snapshot)
+    public DialogSaveState(ButtonBar buttons, Func<string> snapshot, bool poll = true)
     {
         _buttons = buttons;
         _snapshot = snapshot;
         _saved = snapshot();
         _timer.Tick += (_, _) => Refresh();
-        _timer.Start();
+        if (poll) _timer.Start();
         Refresh();
     }
 
@@ -107,6 +113,24 @@ internal sealed class DialogSaveState : IDisposable
     public void Dispose() => _timer.Dispose();
 }
 
+internal sealed class SettingsGroup : GroupBox
+{
+    internal SettingsGroup()
+    {
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        if (Controls.Count == 0) return base.GetPreferredSize(proposedSize);
+        int width = proposedSize.Width is > 0 and < int.MaxValue ? proposedSize.Width : ClientSize.Width;
+        var available = new Size(Math.Max(1, width - Padding.Horizontal), 0);
+        int height = Controls[0].GetPreferredSize(available).Height + Padding.Vertical + Font.Height;
+        return new Size(width, height);
+    }
+}
+
 internal sealed class SettingsStack : TableLayoutPanel
 {
     public SettingsStack()
@@ -117,6 +141,12 @@ internal sealed class SettingsStack : TableLayoutPanel
         ColumnCount = 1;
         ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         Margin = Padding.Empty;
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        if (proposedSize.Height > 0) proposedSize.Height = 0;
+        return base.GetPreferredSize(proposedSize);
     }
 
     protected override void OnLayout(LayoutEventArgs e)

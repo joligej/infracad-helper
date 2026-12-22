@@ -18,6 +18,28 @@ public class KlicDataTests
         RenderLayerName = name, Netbeheerder = data.Provider, KlicGroupKey = data.GroupKey(settings.Klic.GroupFields)
     };
 
+    [Fact]
+    public void LaterPreferredSourceReplacesTheEntireFallbackGroup()
+    {
+        var data = Data("A",
+            Record(KlicSource.ObjectData, ("Materiaal", "PE")),
+            Record(KlicSource.PropertySets, ("Materiaal", "PVC")),
+            Record(KlicSource.InfraCAD, ("Materiaal", "Beton")),
+            Record(KlicSource.ObjectData, ("Materiaal", "Staal")),
+            Record(KlicSource.InfraCAD, ("Materiaal", "beton")));
+        Assert.Equal(2, data.Selected("Materiaal").Count);
+        Assert.Equal("Beton", Assert.Single(data.Values("Materiaal")));
+        Assert.Empty(data.Values("Thema"));
+    }
+
+    [Fact]
+    public void GroupKeyKeepsEmptyFieldsExceptAbsentDiameterAndMaterial()
+    {
+        var data = Data("A", Record(KlicSource.ObjectData, ("DiameterM", "0.300"), ("Label", "")));
+        Assert.Equal("""[{"key":"DiameterM","values":["0.3"]},{"key":"Label","values":[""]},{"key":"Thema","values":[]}]""",
+            data.GroupKey(new[] { "Thema", "Materiaal", "Label", "DiameterM", "Label" }));
+    }
+
     [Theory]
     [InlineData(KlicSource.InfraCAD)]
     [InlineData(KlicSource.PropertySets)]

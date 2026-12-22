@@ -28,16 +28,19 @@ internal static class DocumentationImages
         var legend = new OverviewLegend { Id = "demo", Name = "Inrichting – demonstratie", Settings = settings, Entries = entries };
         using (var form = new OverviewDialog(new[] { legend }, _ => null, _ => entries))
             Capture(form, directory, "overzicht.png", new Size(1180, 650));
-        using (var form = new SettingsDialog(settings.Clone(), "Legenda: Inrichting – demonstratie", xrefNames: new[] { "KLIC", "ONDERGROND" }))
-            Capture(form, directory, "instellingen.png", new Size(840, 650));
-        using (var form = new SettingsDialog(settings.Clone(), "Legenda: Inrichting – demonstratie", xrefNames: new[] { "KLIC", "ONDERGROND" }))
-            Capture(form, directory, "samenvoegen.png", new Size(840, 650), f => {
-                var tabs = Descendants(f).OfType<TabControl>().Single();
-                tabs.SelectedTab = tabs.TabPages.Cast<TabPage>().Single(p => p.Text == "Samenvoegen");
-                Application.DoEvents();
-            });
+        string[] pages = { "instellingen", "bronnen", "samenvoegen", "opmaak", "teksten", "hoeveelheden", "schaalbalk", "maten" };
+        for (int page = 0; page < pages.Length; page++)
+        {
+            using var form = new SettingsDialog(settings.Clone(), "Legenda: Inrichting – demonstratie",
+                composition: Array.Empty<EntryCheckItem>(), xrefNames: new[] { "KLIC", "ONDERGROND" }, sourcePicker: (_, _) => { });
+            Capture(form, directory, pages[page] + ".png", new Size(840, 650), f =>
+                Descendants(f).OfType<TabControl>().Single().SelectedIndex = page);
+        }
         var checks = entries.Select(e => new EntryCheckItem(LegendSettings.EntryKey(e), e.Description,
             e.Status.DisplayName(), string.Join(" ", e.SourceLayers.Select(s => s.SourceLayerName)))).ToArray();
+        using (var form = new XrefInclusionDialog(new[] { "KLIC", "ONDERGROND", "SIT-NW-WEGEN", "SIT-NW-RIOOL" },
+            new LegendSettings { IncludeXrefLayers = true, XrefInclusion = new() { ["SIT-NW-RIOOL"] = false } }))
+            Capture(form, directory, "xrefs.png", new Size(540, 340));
         using (var form = new LegendManageDialog(checks, new LegendSettings(), new[] {
             new ManualEntry { Layer = "PROJECT_GRENS", Description = "Werkgrens", Type = NlcsDrawType.Geometrie } }, allowPicking: true))
             Capture(form, directory, "samenstellen.png", new Size(840, 600), f =>
@@ -47,7 +50,7 @@ internal static class DocumentationImages
         using (var form = new UpdatePreviewDialog("Inrichting – demonstratie", new[] {
             new LegendChange("Toegevoegd", "GWA-put", "Nieuw · Symbool · ONTWERP|N-WE-RI-PUT_GWA-S"),
             new LegendChange("Voorbeeld gewijzigd", "Waterleiding", "Bestaand · Geometrie · kleur 5 · KLIC|B-WE-KL-WATER-G"),
-            new LegendChange("Bewaard", "Eigen hoogte (m NAP)", "Bron ontbreekt of staat uit; vorig voorbeeld bewaard.") }))
+            new LegendChange("Bewaard", "Eigen hoogte (m NAP)", "Het vorige voorbeeld blijft staan omdat de bron ontbreekt of uitstaat.") }))
             Capture(form, directory, "bijwerken.png", new Size(900, 480));
         using (var form = new CompositionDialog(new LegendDefinition { Name = "Inrichting – demonstratie", CompositionLocked = true,
             Rows = entries.Take(8).Select(e => new SavedLegendRow { Description = e.Description }).ToList() }, entries.Skip(8).ToArray()))

@@ -68,7 +68,7 @@ public static class LegendSheetComparison
                 row.Sheet + ": niet vergeleken; deze eigen regel heeft geen bronkoppeling of gedeelde onderdeelnaam. Stel die in via Overzicht > Regel aanpassen of Gekoppeld voorbeeld.",
                 accepted.Contains(new(key, fingerprint))));
         }
-        // bronlaag, objectsoort en status; kleur is juist het te vergelijken verschil
+        // kleur buiten de zoeksleutel
         foreach (var group in allRows.Where(r => r.Row.Sources.Count > 0 || r.Row.ComparisonKey.Length > 0).SelectMany(r => Keys(r.Row).Select(k => (Key: k, Item: r)))
             .GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
         {

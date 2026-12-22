@@ -1,6 +1,4 @@
 using System.ComponentModel;
-using System.Drawing;
-using System.Windows.Forms;
 using NlcsLegenda.Core;
 
 namespace NlcsLegenda.Plugin;

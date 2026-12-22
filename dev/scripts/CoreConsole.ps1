@@ -1,7 +1,22 @@
 #requires -Version 7.4
 
+function Get-NlcsTestLoader([string]$PluginPath) {
+    $file = Get-Item -LiteralPath $PluginPath -ErrorAction Stop
+    if ($file.Name -ne 'NlcsLegenda.dll' -or $file.FullName -match '[^ -~]|[;"]') {
+        throw 'Gebruik een lokaal pad naar NlcsLegenda.dll zonder speciale tekens.'
+    }
+    $folder = $file.DirectoryName.Replace('\','/')
+    $dll = $file.FullName.Replace('\','/')
+    @"
+(setq nlcsPaths (getvar "TRUSTEDPATHS"))
+(setvar "TRUSTEDPATHS" (strcat nlcsPaths ";$folder"))
+(command "_.NETLOAD" "$dll")
+(setvar "TRUSTEDPATHS" nlcsPaths)
+"@
+}
+
 function Get-NlcsProfileState {
-    # filedia uit filedialog; sysvarmonitor alleen als voorkeur
+    # actuele dialoogstand buiten sysvarmonitor
     $root = 'HKCU:\Software\Autodesk\AutoCAD'
     if (!(Test-Path -LiteralPath $root)) { return }
     foreach ($series in Get-ChildItem -LiteralPath $root) {
@@ -18,6 +33,7 @@ function Get-NlcsProfileState {
                 $variables = Join-Path $profile.PSPath 'Variables'
                 if (Test-Path -LiteralPath $variables) {
                     Get-NlcsRegistryValue $variables 'SECURELOAD'
+                    Get-NlcsRegistryValue $variables 'TRUSTEDPATHS'
                 }
             }
         }
@@ -175,7 +191,7 @@ function Invoke-NlcsCoreConsole {
     [pscustomobject]@{ ExitCode = 0; Log = $Log; ProfileValuesChecked = @(@($before) + @($after) | ForEach-Object { $_.Path + '|' + $_.Name } | Select-Object -Unique).Count }
 }
 
-# eigen cad-profiel voor gelijktijdige tests; geen bewijs van normale autoload
+# eigen cad-profiel voor gelijktijdige tests
 function Invoke-NlcsIsolatedConsole {
     param([string]$Executable, [string]$Drawing, [string]$Script, [string]$Log,
           [int]$TimeoutSeconds, [hashtable]$Environment)
@@ -194,8 +210,13 @@ function Invoke-NlcsIsolatedConsole {
         $process = Start-Process -FilePath $Executable -ArgumentList $arguments -WorkingDirectory $work `
             -WindowStyle Hidden -PassThru -RedirectStandardOutput $Log -RedirectStandardError "$Log.stderr" -Environment $childEnvironment
         if (!$process.WaitForExit($TimeoutSeconds * 1000)) { throw "Core Console overschrijdt $TimeoutSeconds seconden. Log: $Log" }
-        if ($process.ExitCode -ne 0) { throw "Core Console eindigt met procescode $($process.ExitCode). Log: $Log" }
-        $plain = (Get-Content -LiteralPath $Log -Raw).Replace([string][char]0, '')
+        $plain = ([string](Get-Content -LiteralPath $Log -Raw)).Replace([string][char]0, '')
+        if ($process.ExitCode -ne 0) {
+            if ($plain -match "Can't find 'TempDirectory'") {
+                throw "AutoCAD kan geen apart testprofiel maken. Controleer de tijdelijke map van het actieve CAD-profiel (TempDirectory). Log: $Log"
+            }
+            throw "Core Console eindigt met procescode $($process.ExitCode). Log: $Log"
+        }
         if (!$plain.Contains('NLCS_ISOLATION=' + $profile)) { throw "Afzonderlijk CAD-profiel niet bevestigd. Log: $Log" }
     }
     finally {

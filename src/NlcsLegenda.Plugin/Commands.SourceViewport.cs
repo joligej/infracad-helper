@@ -84,8 +84,7 @@ public partial class Commands
             definition.Settings.SourceViewportHandles = (answer.StringResult == "Toevoegen" ? definition.Settings.SourceViewportHandles : new List<string>())
                 .Concat(LegendManagement.ToHandles(selected)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             SourceViewport.Read(doc.Database, tr, definition.Settings);
-            if (BuildManagedLegend(doc.Database, tr, registry, definition, out _, out _) != UpdateResult.Updated)
-                throw new InvalidOperationException("De legenda kon niet worden bijgewerkt.");
+            BuildManagedLegend(doc.Database, tr, registry, definition, out _, out _);
             LegendStore.Save(doc.Database, tr, registry); tr.Commit();
             PurgePending(doc.Database); doc.Editor.Regen();
             doc.Editor.WriteMessage("\nBrongebied opgeslagen. De kaartvensters zelf zijn ongewijzigd.");

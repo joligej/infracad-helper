@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Collections.Concurrent;
-using System.Linq.Expressions;
 using System.Globalization;
 using System.IO;
+using System.Linq.Expressions;
 using System.Reflection;
 using Autodesk.AutoCAD.DatabaseServices;
 using NlcsLegenda.Core;
@@ -189,7 +189,7 @@ internal sealed class KlicAttachedData : IDisposable
     private static MethodInfo Method(object target, string name, params Type[] types) =>
         target.GetType().GetMethod(name, types) ?? throw new MissingMethodException(target.GetType().FullName, name);
 
-    // alleen api-toegang bewaren; gegevens bij iedere analyse opnieuw lezen
+    // alleen de api-toegang cachen
     private static object? Get(object obj, string name) => Getters.GetOrAdd((obj.GetType(), name), key =>
     {
         var property = key.Item1.GetProperty(key.Item2) ?? throw new MissingMemberException(key.Item1.Name, key.Item2);

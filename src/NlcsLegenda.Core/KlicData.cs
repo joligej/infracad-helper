@@ -71,41 +71,47 @@ public sealed record KlicObjectData(string Drawing, string Handle, string Xref,
 
     public IReadOnlyList<KlicRecord> Selected(string key)
     {
-        if (!HasData) return Array.Empty<KlicRecord>();
+        if (Records.Count == 0) return Array.Empty<KlicRecord>();
+        if (Records.Count == 1) return Records[0].Values.ContainsKey(key) ? Records : Array.Empty<KlicRecord>();
+
         var tables = new Dictionary<string, List<KlicRecord>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var record in Records)
+        for (int i = 0; i < Records.Count; i++)
         {
+            var record = Records[i];
             if (!record.Values.ContainsKey(key)) continue;
-            if (!tables.TryGetValue(record.Table, out var group)) tables.Add(record.Table, group = new());
+            if (!tables.TryGetValue(record.Table, out var group))
+            {
+                tables.Add(record.Table, new List<KlicRecord> { record });
+                continue;
+            }
+
+            var source = group[0].Source;
+            if (source != record.Source)
+            {
+                if (source == PreferredSource) continue;
+                if (record.Source != PreferredSource && record.Source > source) continue;
+                group.Clear();
+            }
             group.Add(record);
         }
-        var result = new List<KlicRecord>();
-        foreach (var group in tables.Values)
+
+        return tables.Count switch
         {
-            var source = group[0].Source;
-            foreach (var record in group)
-            {
-                if (record.Source == PreferredSource) { source = PreferredSource; break; }
-                if (record.Source < source) source = record.Source;
-            }
-            foreach (var record in group)
-                if (record.Source == source) result.Add(record);
-        }
-        return result;
+            0 => Array.Empty<KlicRecord>(),
+            1 => tables.Values.First(),
+            _ => tables.Values.SelectMany(group => group).ToArray()
+        };
     }
 
     public IReadOnlyList<string> Values(string key)
     {
         var records = Selected(key);
         if (records.Count == 0) return Array.Empty<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var values = new List<string>();
-        foreach (var record in records)
-        {
-            string value = record.Values[key].Trim();
-            if (seen.Add(KlicFields.Canonical(key, value))) values.Add(value);
-        }
-        return values.OrderBy(v => v, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (records.Count == 1) return new[] { records[0].Values[key].Trim() };
+        return records.Select(record => record.Values[key].Trim())
+            .DistinctBy(value => KlicFields.Canonical(key, value), StringComparer.Ordinal)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     public string Provider => !HasData ? "" : string.Join(" / ", Values("Netbeheerder").Where(v => v.Length > 0));
@@ -114,12 +120,14 @@ public sealed record KlicObjectData(string Drawing, string Handle, string Xref,
     {
         get
         {
+            if (Records.Count < 2) yield break;
             var tables = new Dictionary<string, (string Raw, string Canonical)>(StringComparer.OrdinalIgnoreCase);
             foreach (string key in Records.SelectMany(r => r.Values.Keys).Distinct())
             {
                 tables.Clear();
-                foreach (var record in Records)
+                for (int i = 0; i < Records.Count; i++)
                 {
+                    var record = Records[i];
                     if (!record.Values.TryGetValue(key, out var value)) continue;
                     if (tables.TryGetValue(record.Table, out var previous))
                     {
@@ -136,9 +144,16 @@ public sealed record KlicObjectData(string Drawing, string Handle, string Xref,
     public string GroupKey(IEnumerable<string> fields)
     {
         if (!HasData) return "";
-        var keys = KlicFields.Valid(fields).Where(k => k is not ("DiameterM" or "Materiaal") || Values(k).Count > 0).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        return keys.Length == 0 || !HasData ? "" : JsonSerializer.Serialize(keys.Select(k =>
-            new { key = k, values = Values(k).Select(v => KlicFields.Canonical(k, v)).Order(StringComparer.Ordinal).ToArray() }));
+        var groups = KlicFields.Valid(fields)
+            .Order(StringComparer.Ordinal)
+            .Select(key => new
+            {
+                key,
+                values = Values(key).Select(v => KlicFields.Canonical(key, v)).Order(StringComparer.Ordinal).ToArray()
+            })
+            .Where(group => group.values.Length > 0 || group.key is not ("DiameterM" or "Materiaal"))
+            .ToArray();
+        return groups.Length == 0 ? "" : JsonSerializer.Serialize(groups);
     }
 }
 

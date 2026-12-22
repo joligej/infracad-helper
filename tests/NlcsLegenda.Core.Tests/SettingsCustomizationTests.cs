@@ -127,11 +127,16 @@ public class SettingsCustomizationTests
         Assert.Equal("Schaal 1:500", settings.FormatScale());
     }
 
-    [Fact]
-    public void FormatScale_FallsBackOnInvalidFormat()
+    [Theory]
+    [InlineData("1:{1}", "Schaal 1:250")]
+    [InlineData("1:{0", "Schaal 1:250")]
+    [InlineData("n.v.t.", "n.v.t.")]
+    [InlineData("{{1:{0}}}", "{1:250}")]
+    [InlineData("{{schaal}}", "{schaal}")]
+    public void FormatScale_HandlesSavedFormats(string format, string expected)
     {
-        var settings = new LegendSettings { Scale = 250, ScaleFormat = "1:{1}" };
-        Assert.Equal("Schaal 1:250", settings.FormatScale());
+        var settings = new LegendSettings { Scale = 250, ScaleFormat = format };
+        Assert.Equal(expected, settings.FormatScale());
     }
 
     [Fact]

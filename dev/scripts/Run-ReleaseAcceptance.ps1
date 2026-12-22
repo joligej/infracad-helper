@@ -127,7 +127,7 @@ if($ReferenceTemplatePath -and !$PSBoundParameters.ContainsKey('Cases')){
  $Cases+=@('band','appearance','templatefile')
 }
 # testcommando controleren vóór de eerste cad-start
-$sourceText=(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'src/NlcsLegenda.Plugin') -Filter 'Commands*.cs' | Get-Content -Raw) -join "`n"
+$sourceText=(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'src/NlcsLegenda.Plugin') -Filter 'Commands*.cs' -Recurse | Get-Content -Raw) -join "`n"
 foreach($case in $Cases){
  if(!$specs.ContainsKey($case)){throw "Onbekende test: $case"}
  foreach($command in ($specs[$case][0] -split "`n" | Where-Object {$_})){
@@ -142,17 +142,15 @@ $results=[Collections.Generic.List[object]]::new()
 function Run-Case([string]$Name,[string]$Drawing,[string]$Commands,[string[]]$Expected){
  $dir=Split-Path $Drawing
  $script=Join-Path $dir "$Name.scr"
- $dll=$PluginPath.Replace('\','/')
+ $load=Get-NlcsTestLoader $PluginPath
  @"
 (setq auditF (getvar "FILEDIA") auditS (getvar "SECURELOAD") auditC (getvar "CTAB"))
-(setvar "SECURELOAD" 0)
-(command "_.NETLOAD" "$dll")
-(setvar "SECURELOAD" auditS)
+$load
 NLCSLEGENDAAUDITVERSION
 $Commands
 _.QSAVE
 (princ (strcat "\nAUDIT_DBMOD=" (itoa (getvar "DBMOD"))))
-(princ (strcat "\nAUDIT_SYSVARS=" (if (and (= auditF (getvar "FILEDIA")) (= auditS (getvar "SECURELOAD")) (= auditC (getvar "CTAB"))) "OK" "FAIL")))
+(princ (strcat "\nAUDIT_SYSVARS=" (if (and (= auditF (getvar "FILEDIA")) (= auditS (getvar "SECURELOAD")) (= nlcsPaths (getvar "TRUSTEDPATHS")) (= auditC (getvar "CTAB"))) "OK" "FAIL")))
 (princ "\nAUDIT_SCRIPT_END\n")
 _.QUIT
 _Y

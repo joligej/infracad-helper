@@ -26,7 +26,7 @@ public sealed class ProjectDescriptions
     public static string ProviderName(string source, IReadOnlyDictionary<string, string>? aliases = null)
     {
         if (aliases?.TryGetValue(source, out string? custom) == true) return custom;
-        // alleen bekende namen; onbekende beheerders niet raden
+        // alleen bekende beheerders
         var match = Regex.Match(source, @"\b(Liander|Stedin|Vitens|KPN|Ziggo|Relined)\b", RegexOptions.IgnoreCase);
         if (!match.Success) return source;
         return new[] { "Liander", "Stedin", "Vitens", "KPN", "Ziggo", "Relined" }.First(n => n.Equals(match.Value, StringComparison.OrdinalIgnoreCase));

@@ -7,7 +7,7 @@ namespace NlcsLegenda.Plugin;
 
 internal readonly record struct FileIdentity(uint Volume, uint IndexHigh, uint IndexLow)
 {
-    // ook bij stationsletters, UNC-paden en gekoppelde mappen
+    // ook bij stationsletters, unc-paden en gekoppelde mappen
     internal static FileIdentity? Read(string path)
     {
         using var handle = CreateFileW(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero,

@@ -1,16 +1,23 @@
-# Ontwikkelrichtingen
+# Mogelijke verbeteringen
 
-Deze ideeën zijn nog niet geïmplementeerd. Ze komen uit het gebruik met meerdere
-legenda’s, KLIC-bronnen en voorbeeldenbibliotheken. Eerst meten of een uitbreiding
-het concrete probleem oplost; geen extra instellingen zonder duidelijke toepassing.
+Deze drie vragen komen terug bij tekeningen met veel bronnen. De functies
+hieronder zijn nog in onderzoek.
 
-| Idee | Nut | Klaar wanneer |
-| --- | --- | --- |
-| Voorvertoning in de voorbeeldenlijst | Varianten kiezen op vorm in plaats van alleen hun naam | De miniatuur is door CAD uit het echte voorbeeld getekend, inclusief afdekvlakken en tekenvolgorde; geen afwijkende nagetekende illustratie |
-| Tijden per stap in een diagnose | Onderscheid maken tussen xrefs lezen, metadata verwerken en legenda tekenen op een werklaptop | Een optionele lokale rapportage de trage stap aanwijst zonder brongegevens te delen of iedere normale handeling te vertragen |
-| Voortgang en annuleren bij grote bronnen | Een lange bewerking kunnen stoppen | Annuleren tijdens analyse én tekenen de vorige legenda, instellingen en bronbestanden intact laat; eerst een proef met zware KLIC-xrefs |
+## Welk voorbeeld hoort bij deze regel?
 
-In de onderhoudsronde van 18 oktober 2026 is alvast voorkomen dat Overzicht bij
-openen alle legenda’s opnieuw analyseert. De gekozen legenda wordt eenmaal gelezen;
-Vernieuwen leest haar bron opnieuw. Dat neemt dubbel werk weg, maar is geen meting
-van de totale tekentijd op elke computer.
+Een kleine afbeelding naast de naam kan helpen bij symbolen met bijna
+dezelfde omschrijving. Controleer met echte blokken of de afbeelding ook
+de afdekvlakken, kleuren en tekenvolgorde van de legenda laat zien.
+
+## Waar gaat de tijd naartoe?
+
+**Opslag** toont al de laatste meting per legenda of bron. Bij een grote
+KLIC-tekening zou een verdere uitsplitsing nuttig zijn. Meet afzonderlijk het
+openen van de bron, het lezen van de objectgegevens en het tekenen van de
+voorbeelden. Vergelijk ook de looptijd met de meting uitgeschakeld.
+
+## Kan ik een lange bewerking afbreken?
+
+Probeer dit zowel tijdens het lezen als tijdens het tekenen. Controleer na
+annuleren of de vorige legenda, de instellingen en de bronbestanden intact
+zijn. Open het werkbestand opnieuw en vergelijk de regels en voorbeelden.

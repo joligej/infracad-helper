@@ -34,6 +34,22 @@ try {
     Restore-NlcsProfileState $changes | Out-Null
     if ((Get-NlcsRegistryValue $testKey NewProfileValue).Exists) { throw 'Nieuwe profielwaarde niet verwijderd.' }
     $count++
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('NLCS test ' + [Guid]::NewGuid().ToString('N'))
+    $file = Join-Path $folder 'NlcsLegenda.dll'
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    try {
+        New-Item -ItemType File -Path $file | Out-Null
+        $loader = Get-NlcsTestLoader $file
+        if ($loader.Contains('SECURELOAD') -or !$loader.Contains($file.Replace('\', '/')) -or
+            !$loader.TrimEnd().EndsWith('(setvar "TRUSTEDPATHS" nlcsPaths)')) {
+            throw 'Controleer de laadopdracht en het herstel van de vertrouwde mappen.'
+        }
+        $count++
+    }
+    finally {
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
+        Remove-Item -LiteralPath $folder
+    }
     foreach ($scriptFile in Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1') {
         $tokens = $null; $errors = $null
         [Management.Automation.Language.Parser]::ParseFile($scriptFile.FullName, [ref]$tokens, [ref]$errors) | Out-Null

@@ -21,7 +21,7 @@ public partial class Commands
         var registry = stored ?? LegendStore.Load(db, tr);
         var working = definition.Clone();
         var excluded = working.Settings.SourceFiles.Count == 0 ? LegendManagement.CollectManagedIds(db, tr, registry) : null;
-        var selected = working.Scope == LegendScope.Selection && working.Settings.SourceViewportHandles.Count == 0 ? LegendManagement.ResolveHandles(db, working.SourceHandles, out _) : null;
+        var selected = LegendManagement.SourceSelection(db, working, working.Settings, excluded, out _);
         var analysis = DrawingAnalyzer.Analyze(db, tr, working.Settings, selected, DescriptionCatalog.Default(), excluded, trackSuppressedContents: working.Settings.RetainMissingRows);
         LegendRowSamples.Seed(db, tr, working, analysis);
         analysis = ManagedLegendExamples.Prepare(db, tr, working, analysis);
@@ -65,8 +65,7 @@ public partial class Commands
             // origineel pas verwijderen binnen dezelfde geslaagde wijziging
             if (!create)
                 foreach (var id in ids.Append(textResult.ObjectId)) ((Entity)tr.GetObject(id, OpenMode.ForWrite)).Erase();
-            if (BuildManagedLegend(doc.Database, tr, registry, definition, out _, out _) != UpdateResult.Updated)
-                throw new InvalidOperationException("De regel kon niet worden opgenomen.");
+            BuildManagedLegend(doc.Database, tr, registry, definition, out _, out _);
             LegendStore.Save(doc.Database, tr, registry); tr.Commit();
             PurgePending(doc.Database);
             doc.Editor.WriteMessage("\nRegel overgenomen; tekst, status en voorbeeld blijven bij volgende updates bewaard.");

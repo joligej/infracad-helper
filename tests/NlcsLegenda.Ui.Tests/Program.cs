@@ -36,16 +36,25 @@ internal static partial class Program
             DiagnosticRun.Execute(() => CheckLayerSearch(), Errors.Add, "CheckLayerSearch");
             DiagnosticRun.Execute(() => CheckSettingsSave(), Errors.Add, "CheckSettingsSave");
             DiagnosticRun.Execute(() => CheckTemplateReset(), Errors.Add, "CheckTemplateReset");
-            DiagnosticRun.Execute(() => CheckXrefControls(), Errors.Add, "CheckXrefControls");
+            DiagnosticRun.Execute(CheckXrefControls, Errors.Add);
+            DiagnosticRun.Execute(CheckXrefFilter, Errors.Add);
+            DiagnosticRun.Execute(CheckSettingsSearch, Errors.Add);
             DiagnosticRun.Execute(() => CheckOverview(), Errors.Add, "CheckOverview");
             DiagnosticRun.Execute(() => CheckOverviewLoading(), Errors.Add, "CheckOverviewLoading");
             DiagnosticRun.Execute(CheckOverviewFatalError, Errors.Add);
             DiagnosticRun.Execute(CheckSoftwareUpdates, Errors.Add);
             DiagnosticRun.Execute(CheckOfflineHelp, Errors.Add);
+            using (var report = new UpdatePreviewDialog("Legenda", Array.Empty<LegendChange>(), inspectionOnly: true))
+            {
+                Check(report.Text.StartsWith("Broncontrole"), "Broncontrole heeft een eigen venstertitel");
+                Check(report.CurrentHelpTopic == OfflineHelp.Topic("commands", "NLCSLEGENDABRONCONTROLE"), "Broncontrole opent de juiste hulp");
+            }
             using (var storage = new UpdatePreviewDialog("Opslag", Array.Empty<LegendChange>(), inspectionOnly: true, storage: true))
                 Check(storage.CurrentHelpTopic == "handleiding--opslag-en-opschonen", "Opslag opent de eigen hulp");
             using (var changed = new UpdatePreviewDialog("Legenda", Array.Empty<LegendChange>(), changedOnly: true))
             {
+                Check(!changed.Controls.OfType<DataGridView>().Any(), "Geen lege tabel zonder wijzigingen");
+                Check(changed.AcceptButton is Button { Text: "Bijwerken" }, "Opnieuw tekenen blijft mogelijk");
                 Check(changed.CurrentHelpTopic == "handleiding--gewijzigde-bronbestanden", "Gewijzigde DWG’s opent de eigen hulp");
                 const string source = @"C:\Bronnen\Ondergrond\Riool|B-RI-LEIDING-VRIJVERVAL-G";
                 var wrapped = UpdatePreviewDialog.WrapLabel(source, changed.Font, 115);
@@ -71,6 +80,7 @@ internal static partial class Program
                 () => new SheetComparisonDialog(new[] { new SheetDifference("GWA", "f", "GWA-riool", "0060: rood, streep\n0061: groen, continu", false) }),
                 () => new RowChoiceDialog(Entry("Boom")),
                 () => new SourceMatchDialog(Entry("Eigen hoogte"), new[] { Entry("Hoogte NAP") }),
+                () => new UpdatePreviewDialog("Legenda", Array.Empty<LegendChange>()),
                 () => new UpdatePreviewDialog("Legenda", new[] { new LegendChange("Voorbeeld gewijzigd", "Boom", "xref | laag | bestaand | blauw") }),
                 () => new OverviewDialog(new[] { new OverviewLegend { Id = "test", Name = "Voorbeeld", Settings = new(), Entries = new[] { Entry("Regel") } } }, _ => null),
                 () => new LayerChoiceDialog(new[] { new ManualEntry { Layer = "N-WE-GR-BOOM-V", Description = "Boom" } }),
@@ -157,14 +167,11 @@ internal static partial class Program
 
     private static void CheckRibbonIcons()
     {
-        string[] commands = { "NLCSLEGENDA", "NLCSLEGENDAUPDATE", "NLCSLEGENDARESET", "NLCSLEGENDAINFO",
-            "NLCSLEGENDAVASTZETTEN", "NLCSLEGENDAVOORBEELDKOPPELEN", "NLCSLEGENDAVERGELIJKEN", "NLCSLEGENDAVERPLAATSEN",
-            "NLCSLEGENDASAMENSTELLEN", "NLCSLEGENDAOMSCHRIJVINGEN", "NLCSLEGENDATEKST",
-            "NLCSLEGENDASTATUS", "NLCSLEGENDAXREFS", "NLCSLEGENDALAAGNAAM",
-            "NLCSLEGENDABRONBESTANDEN", "NLCSLEGENDAGEWIJZIGD", "NLCSLEGENDAOPSLAG", "NLCSLEGENDAPUBLICEREN",
-            "NLCSLEGENDAVIEWPORT", "NLCSLEGENDAEXPORT", "NLCSLEGENDABATCH",
-            "NLCSLEGENDAOPTIES", "NLCSLEGENDASTANDAARD", "NLCSLEGENDAPRESET",
-            "NLCSLEGENDABEHEER", "NLCSLEGENDAELEMENT", "NLCSLEGENDACONFIG", "NLCSLEGENDAHELP", "NLCSLEGENDAUPDATES" };
+        var commands = RibbonGroup.All.SelectMany(g => g.Actions.Select(a => a.Command)).ToArray();
+        Check(commands.Length == commands.Distinct().Count(), "elk commando staat één keer op het lint");
+        var expected = OfflineHelp.Commands.Except(new[] { "NLCSLEGENDAWAAROM", "NLCSLEGENDATOEVOEGEN" });
+        Check(expected.ToHashSet().SetEquals(commands), "alle lintknoppen hebben hulp en geen knoppen ontbreken");
+        Check(RibbonGroup.All.All(g => g.Actions.Length is 3 or 6), "drie zichtbare knoppen, hoogstens één extra rijgroep");
         foreach (string command in commands)
         foreach (int size in new[] { 16, 32 })
         {
@@ -377,6 +384,53 @@ internal static partial class Program
         form.Close();
     }
 
+    private static void CheckXrefFilter()
+    {
+        var settings = new LegendSettings { IncludeXrefLayers = true };
+        settings.XrefInclusion["Ontbreekt"] = true;
+        settings.XrefInclusion["SIT-BS-WEGEN"] = false;
+        using var form = new XrefInclusionDialog(new[] { "SIT-BS-WEGEN", "SIT-NW-WEGEN", "SIT-BS-RIOOL" }, settings);
+        OpenOffscreen(form);
+        var list = Descendants(form).OfType<CheckedListBox>().Single();
+        var search = Descendants(form).OfType<TextBox>().Single();
+        search.Text = "*it*wegen";
+        Check(list.Items.Count == 2 && list.CheckedItems.Count == 1, "xref-filter ondersteunt delen van de naam");
+        Descendants(form).OfType<Button>().Single(b => b.Text == "Resultaten uit").PerformClick();
+        search.Text = "riool";
+        Check(list.Items.Count == 1 && list.GetItemChecked(0), "verborgen xref blijft aangevinkt");
+        list.SetItemChecked(0, false);
+        search.Text = "bestaat nergens";
+        Check(list.Items.Count == 0 && !Descendants(form).OfType<Button>().Single(b => b.Text == "Resultaten aan").Enabled,
+            "zoekopdracht zonder resultaat kan geen xrefs wijzigen");
+        search.Clear();
+        Check(list.CheckedItems.Count == 0 && form.Result["ontbreekt"], "filter bewaart vinkjes en ontbrekende xrefs");
+        Check(settings.IsXrefIncluded("SIT-NW-WEGEN"), "zoeken en aanvinken laat de broninstellingen intact");
+        form.Close();
+    }
+
+    private static void CheckSettingsSearch()
+    {
+        var settings = new LegendSettings();
+        using var dialog = new SettingsDialog(settings, "Legenda: Ontwerp");
+        OpenOffscreen(dialog);
+        string before = settings.ToJson();
+        var search = Descendants(dialog).OfType<TextBox>().Single(t => t.AccessibleName == "Zoek instelling");
+        var menu = Descendants(dialog).OfType<ListBox>().Single();
+        var tabs = Descendants(dialog).OfType<TabControl>().Single();
+        search.Text = "kaDeRmarge";
+        Application.DoEvents();
+        Check(menu.Items.Count == 1 && tabs.SelectedTab?.Text == "Maten", "zoeken op een instelling opent het passende onderdeel");
+        Check(dialog.CurrentHelpTopic == "template-maatvoering", "F1 volgt het zoekresultaat");
+        search.Text = "niet-aanwezig";
+        Check(menu.Items.Count == 0 && !tabs.Visible, "geen actieve velden bij een leeg zoekresultaat");
+        search.Text = "segment";
+        Check(tabs.Visible && tabs.SelectedTab?.Text == "Schaalbalk", "zoeken na een leeg resultaat");
+        search.Clear();
+        Check(menu.Items.Count == 8 && tabs.SelectedTab?.Text == "Schaalbalk", "wissen toont alle onderdelen met behoud van de keuze");
+        Check(settings.ToJson() == before, "zoeken laat de instellingen intact");
+        dialog.Close();
+    }
+
     private static void CheckSettings(float scale, string? output)
     {
         using (var opening = new SettingsDialog(new LegendSettings(), "Legenda: voorbeeld", new[] { new EntryCheckItem("key", "Data", "DATA") }))
@@ -396,6 +450,30 @@ internal static partial class Program
                     var field = row.Controls.Cast<Control>().Single(c => c is not Label);
                     Check(field.Visible && field.Width >= 30 && row.ClientRectangle.Contains(field.Bounds),
                         $"{scale} / {tab.Text} / {row.Controls.OfType<Label>().Single().Text}: veld past bij openen");
+                }
+            }
+            opening.ClientSize = new Size(680, 460);
+            foreach (TabPage tab in pages.TabPages)
+            {
+                pages.SelectedTab = tab;
+                Application.DoEvents();
+                foreach (var row in Descendants(tab).OfType<SettingsRow>())
+                {
+                    var input = row.Controls.Cast<Control>().Single(c => c is not Label);
+                    tab.ScrollControlIntoView(input);
+                    var bounds = tab.RectangleToClient(input.RectangleToScreen(input.ClientRectangle));
+                    Check(tab.ClientRectangle.Contains(bounds),
+                        $"{scale} / {tab.Text} / {row.Controls.OfType<Label>().Single().Text}: smal venster {bounds} binnen {tab.ClientRectangle}");
+                }
+                tab.AutoScrollPosition = Point.Empty;
+                CheckButtons(opening);
+                tab.AutoScrollPosition = Point.Empty;
+                if (output is not null)
+                {
+                    Directory.CreateDirectory(output);
+                    using var bitmap = new Bitmap(opening.Width, opening.Height);
+                    opening.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+                    bitmap.Save(Path.Join(output, $"smal-{pages.SelectedIndex}-{scale:0.00}.png"));
                 }
             }
             opening.Close();

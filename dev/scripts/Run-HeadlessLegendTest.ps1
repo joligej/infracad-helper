@@ -28,17 +28,16 @@ $copy = Join-Path $work 'test.dwg'
 Copy-Item -LiteralPath $Drawing -Destination $copy
 Set-ItemProperty -LiteralPath $copy -Name IsReadOnly -Value $false
 $script = Join-Path $work 'run.scr'
+$load = Get-NlcsTestLoader $dll
 $save = if ($SaveResult) { '_.QSAVE' } else { '' }
 @"
 (setq testF (getvar "FILEDIA") testS (getvar "SECURELOAD"))
-(setvar "SECURELOAD" 0)
-(command "_.NETLOAD" "$($dll.Replace('\','/'))")
-(setvar "SECURELOAD" testS)
+$load
 NLCSLEGENDAAUDITVERSION
 NLCSLEGENDATEST
 $save
 (princ (strcat "\nHEADLESS_DBMOD=" (itoa (getvar "DBMOD"))))
-(princ (strcat "\nHEADLESS_SYSVARS=" (if (and (= testF (getvar "FILEDIA")) (= testS (getvar "SECURELOAD"))) "OK" "FAIL")))
+(princ (strcat "\nHEADLESS_SYSVARS=" (if (and (= testF (getvar "FILEDIA")) (= testS (getvar "SECURELOAD")) (= nlcsPaths (getvar "TRUSTEDPATHS"))) "OK" "FAIL")))
 (princ "\nHEADLESS_END\n")
 _.QUIT
 _Y

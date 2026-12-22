@@ -27,7 +27,7 @@ public sealed class LegendDefinition
     [JsonRequired]
     public LegendScope Scope { get; set; } = LegendScope.WholeDrawing;
 
-    // vaste bronhandles; object-id verandert bij heropenen
+    // stabiele handles na heropenen
     [JsonRequired]
     public List<string> SourceHandles { get; set; } = new();
 

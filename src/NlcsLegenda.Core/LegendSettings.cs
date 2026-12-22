@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -662,12 +663,17 @@ public sealed class LegendSettings
         if (PaperSpace) return "Voorbeelden schematisch";
         try
         {
-            return string.Format(CultureInfo.InvariantCulture, ScaleFormat, Scale);
+            var format = CompositeFormat.Parse(ScaleFormat ?? "Schaal 1:{0:0}");
+            if (format.MinimumArgumentCount == 0)
+                return format.Format.Replace("{{", "{").Replace("}}", "}");
+            if (format.MinimumArgumentCount == 1)
+                return string.Format(CultureInfo.InvariantCulture, format, Scale);
         }
         catch (FormatException)
         {
-            return string.Format(CultureInfo.InvariantCulture, "Schaal 1:{0:0}", Scale);
+            // ongeldige notatie uit een opgeslagen profiel
         }
+        return string.Format(CultureInfo.InvariantCulture, "Schaal 1:{0:0}", Scale);
     }
 
     public string FormatDate(DateTime date)
@@ -729,7 +735,7 @@ public sealed class LegendSettings
         return copy;
     }
 
-    // alleen opmaak herstellen; inhoud, bronnen en schaal behouden
+    // bronkeuze en schaal behouden
     public void ResetFormattingToTemplate()
     {
         var d = new LegendSettings();

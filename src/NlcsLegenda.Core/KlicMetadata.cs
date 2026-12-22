@@ -5,7 +5,7 @@ using System.Text;
 
 namespace NlcsLegenda.Core;
 
-// gezipte xml-tabellen; handles alleen geldig binnen de brontekening
+// handles per brontekening
 public static class KlicMetadata
 {
     public const int MaxCompressedBytes = 64 * 1024 * 1024;

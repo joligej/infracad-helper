@@ -6,7 +6,8 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $repo 'artifacts/help' }
 $version = ([xml](Get-Content -LiteralPath (Join-Path $repo 'Directory.Build.props') -Raw)).Project.PropertyGroup.VersionPrefix
 $topics = Get-Content -LiteralPath (Join-Path $repo 'docs/help-topics.json') -Raw | ConvertFrom-Json -AsHashtable
 $pages = @('docs/handleiding.md', 'docs/installatie.md', 'docs/problemen-oplossen.md',
-    'docs/klic-bronnen.md', 'docs/template-maatvoering.md', 'docs/diagnostische-commandos.md', 'README.md', 'SECURITY.md')
+    'docs/klic-bronnen.md', 'docs/NLCS-conventies.md', 'docs/template-maatvoering.md',
+    'docs/diagnostische-commandos.md', 'README.md', 'SECURITY.md')
 $pageIds = @{}
 foreach ($page in $pages) { $pageIds[[IO.Path]::GetFullPath((Join-Path $repo $page))] = [IO.Path]::GetFileNameWithoutExtension($page).ToLowerInvariant() }
 $sections = [Collections.Generic.List[string]]::new()
@@ -51,11 +52,12 @@ foreach ($page in $pages) {
         return 'href="https://github.com/joligej/infracad-helper/blob/v' + $version + '/' + $relative + $(if ($parts.Length -gt 1) { '#' + $parts[1] }) + '"'
     })
     $sections.Add('<article id="' + $id + '">' + $html + '</article>')
-    $navigation.Add('<a href="#' + $id + '">' + $title + '</a>')
     if ($id -eq 'handleiding') {
         foreach ($heading in [regex]::Matches($html, '<h2 id="([^"]+)">(.*?)</h2>')) {
             $navigation.Add('<a href="#' + $heading.Groups[1].Value + '">' + $heading.Groups[2].Value + '</a>')
         }
+    } else {
+        $navigation.Add('<a href="#' + $id + '">' + $title + '</a>')
     }
 }
 foreach ($sample in $samples.GetEnumerator() | Sort-Object Key) {
@@ -81,7 +83,7 @@ foreach ($link in [regex]::Matches($result, 'href="#([^"]+)"')) {
 foreach ($command in $topics.commands.Keys) { if ($command -cnotin $ids) { throw "Commando mist een hulpanker: $command" } }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path $OutputDirectory 'NlcsLegenda.html'), $result)
-# windows laat bij een lokale bestandskoppeling soms het fragment weg
+# doorverwijzing voor lokale koppelingen zonder fragment
 $entries = @('handleiding') + @($topics.commands.Keys) + @($topics.Values | ForEach-Object { $_.Values })
 foreach ($entry in $entries | Sort-Object -Unique) {
     if ($entry -cnotin $ids) { throw "Verwijspagina mist onderwerp: $entry" }

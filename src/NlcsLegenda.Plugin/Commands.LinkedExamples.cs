@@ -55,8 +55,7 @@ public partial class Commands
                 manual.SymbolBlock = manual.SampleBlock; manual.SampleScale = definition.Settings.Scale;
             }
             if (dialog.Existing is null) definition.Settings.ManualEntries.Add(manual);
-            if (BuildManagedLegend(doc.Database, tr, registry, definition, out _, out _) != UpdateResult.Updated)
-                throw new InvalidOperationException("Het voorbeeld kon niet worden opgenomen.");
+            BuildManagedLegend(doc.Database, tr, registry, definition, out _, out _);
             LegendStore.Save(doc.Database, tr, registry); tr.Commit(); PurgePending(doc.Database); doc.Editor.Regen();
             doc.Editor.WriteMessage("\nBronvoorbeeld gekoppeld; het bronobject is ongewijzigd.");
         }

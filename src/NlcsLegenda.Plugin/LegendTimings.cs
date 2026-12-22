@@ -1,11 +1,11 @@
-using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 using Autodesk.AutoCAD.DatabaseServices;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace NlcsLegenda.Plugin;
 
 internal static class LegendTimings
 {
-    // AutoCAD kan voor dezelfde tekening een nieuw Database-object teruggeven
+    // wisselende databaseobjecten per tekening
     internal static object Session(Database db) => AcApp.DocumentManager.GetDocument(db)?.UserData ?? (object)db;
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, string>> Times = new();
