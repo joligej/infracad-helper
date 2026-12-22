@@ -133,15 +133,14 @@ public partial class Commands
     private static Point3d PaperInsertPoint(Database db, Transaction tr, LegendRegistry registry,
         LegendDefinition def, BlockTableRecord space)
     {
-        Point3d? next = null;
-        var neighbors = registry.Legends.Where(l => l.Id != def.Id && l.SpaceHandle == def.SpaceHandle);
-        foreach (var other in neighbors)
-        {
-            if (LegendManagement.TryGetGroupExtents(db, tr, other.GroupName, out var bounds)
-                && (next is null || bounds.MaxPoint.X + 20 > next.Value.X))
-                next = new Point3d(bounds.MaxPoint.X + 20, bounds.MaxPoint.Y, 0);
-        }
-        return next ?? new Point3d(20, ((Layout)tr.GetObject(space.LayoutId, OpenMode.ForRead)).PlotPaperSize.Y - 20, 0);
+        var rightmost = registry.Legends
+            .Where(l => l.Id != def.Id && l.SpaceHandle == def.SpaceHandle)
+            .Select(l => LegendManagement.TryGetGroupExtents(db, tr, l.GroupName, out var bounds)
+                ? (Point3d?)bounds.MaxPoint : null)
+            .MaxBy(point => point?.X);
+        return rightmost is { } corner
+            ? new Point3d(corner.X + 20, corner.Y, 0)
+            : new Point3d(20, ((Layout)tr.GetObject(space.LayoutId, OpenMode.ForRead)).PlotPaperSize.Y - 20, 0);
     }
 
     [CommandMethod("NLCS_LEGENDA", "NLCSLEGENDARESET", null, CommandFlags.Modal, null, "help-NLCSLEGENDARESET.html", "")]
