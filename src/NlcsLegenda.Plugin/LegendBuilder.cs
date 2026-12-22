@@ -875,9 +875,8 @@ public static class LegendBuilder
             }
             var layerStyle = DrawingAnalyzer.EntityLayerStyle(symbol, read, parentLayer);
             var style = DrawingAnalyzer.EntityStyle(symbol, read, parent, layerStyle);
-            var types = (LinetypeTable)read.GetObject(source.LinetypeTableId, OpenMode.ForRead);
-            style.FileLinetype = SourceFile.From(types[style.Linetype]);
-            layerStyle.FileLinetype = SourceFile.From(types[layerStyle.Linetype]);
+            style.RememberLinetype(source, read);
+            layerStyle.RememberLinetype(source, read);
             return new SymbolSample(block, "", SymbolTransform.Identity)
             {
                 File = SourceFile.From(symbol.ObjectId), InsertionLayerStyle = layerStyle, InsertionStyle = style
@@ -906,9 +905,9 @@ public static class LegendBuilder
         {
             var table = (LinetypeTable)tr.GetObject(host.LinetypeTableId, OpenMode.ForRead);
             if (style.LinetypeIdentity == "Continuous" || style.Linetype.Equals("Continuous", StringComparison.OrdinalIgnoreCase)) return table["Continuous"];
+            if (_lineTypes.TryGetValue(style.LinetypeIdentity, out var existing)) return existing;
             if (style.FileLinetype is { } file)
             {
-                if (_lineTypes.TryGetValue(style.LinetypeIdentity, out var existing)) return existing;
                 if (!_lineSources.TryGetValue(file.Path, out var source))
                     _lineSources.Add(file.Path, source = _resources.Own(file.Open()));
                 using var read = source.TransactionManager.StartTransaction();

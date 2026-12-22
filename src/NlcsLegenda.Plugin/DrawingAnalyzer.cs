@@ -43,6 +43,14 @@ public sealed class LayerDisplayStyle
 {
     [System.Text.Json.Serialization.JsonInclude]
     internal SourceFile? FileLinetype { get; set; }
+
+    internal void RememberLinetype(Database source, Transaction tr)
+    {
+        if (FileLinetype is not null || LinetypeIdentity == "Continuous") return;
+        var types = (LinetypeTable)tr.GetObject(source.LinetypeTableId, OpenMode.ForRead);
+        FileLinetype = SourceFile.From(types[Linetype]);
+    }
+
     public required Autodesk.AutoCAD.Colors.Color Color { get; init; }
 
     public string Linetype { get; init; } = "Continuous";
@@ -121,6 +129,7 @@ public static partial class DrawingAnalyzer
             if (!SourceStyles.TryGetValue(key, out var source))
             {
                 source = (LayerNaming.LocalName(entity.Layer) == "0", EntityLayerStyle(entity, tr, viewport: Viewport?.Appearance == true ? Viewport.Id : ObjectId.Null));
+                if (Direct) source.Style.RememberLinetype(entity.Database, tr);
                 SourceStyles.Add(key, source);
             }
             return source.Inherits && parent is not null ? parent : source.Style;
@@ -375,11 +384,7 @@ public static partial class DrawingAnalyzer
         { c.Skip(ent, tr, sourceXref, "laag staat op niet plotten"); return; }
         var layerStyle = c.LayerStyle(ent, tr, inheritedLayerStyle);
         var effectiveStyle = EntityStyle(ent, tr, inheritedStyle, layerStyle, transform);
-        if (c.Direct && effectiveStyle.LinetypeIdentity != "Continuous")
-        {
-            var types = (LinetypeTable)tr.GetObject(ent.Database.LinetypeTableId, OpenMode.ForRead);
-            effectiveStyle.FileLinetype = SourceFile.From(types[effectiveStyle.Linetype]);
-        }
+        if (c.Direct) effectiveStyle.RememberLinetype(ent.Database, tr);
         var block = ent as BlockReference;
         var definition = block is not null && !block.BlockTableRecord.IsNull
             ? tr.GetObject(block.BlockTableRecord, OpenMode.ForRead) as BlockTableRecord : null;
@@ -636,6 +641,7 @@ public static partial class DrawingAnalyzer
         return new LayerDisplayStyle
         {
             Color = color,
+            FileLinetype = inheritedLine?.FileLinetype,
             Linetype = inheritedLine?.Linetype ?? entity.Linetype,
             LinetypeIdentity = inheritedLine?.LinetypeIdentity ?? LinetypeSignature(entity.LinetypeId, tr),
             LinetypeScale = entity.LinetypeScale,

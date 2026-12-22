@@ -100,11 +100,8 @@ internal static class LinkedLegendExamples
                 _files.Add(link.SourceName, file);
             }
             var source = Resolve(file.Db, file.Read, link);
-            if (source.Style.LinetypeIdentity != "Continuous")
-            {
-                var types = (LinetypeTable)file.Read.GetObject(file.Db.LinetypeTableId, OpenMode.ForRead);
-                source.Style.FileLinetype = SourceFile.From(types[source.Style.Linetype]);
-            }
+            source.Style.RememberLinetype(file.Db, file.Read);
+            source.Layer.RememberLinetype(file.Db, file.Read);
             return source;
         }
 

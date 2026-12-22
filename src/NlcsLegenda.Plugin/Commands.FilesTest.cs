@@ -33,7 +33,15 @@ public partial class Commands
                     var block = ReviewBlock(source, build, "PUT");
                     using var circle = new Circle(Point3d.Origin, Vector3d.ZAxis, 1);
                     ReviewAppend(block, build, circle);
-                    using var symbol = new BlockReference(new(0, 10, 0), block.ObjectId) { LayerId = ReviewLayer(source, build, "N-WE-RI-PUT-S", 5) };
+                    var types = (LinetypeTable)build.GetObject(source.LinetypeTableId, OpenMode.ForWrite);
+                    using var dash = new LinetypeTableRecord { Name = "PUT_STREEP", PatternLength = 2, NumDashes = 2 };
+                    dash.SetDashLengthAt(0, 1.5);
+                    dash.SetDashLengthAt(1, -.5);
+                    types.Add(dash);
+                    build.AddNewlyCreatedDBObject(dash, true);
+                    var layer = ReviewLayer(source, build, "N-WE-RI-PUT-S", 5);
+                    ((LayerTableRecord)build.GetObject(layer, OpenMode.ForWrite)).LinetypeObjectId = dash.ObjectId;
+                    using var symbol = new BlockReference(new(0, 10, 0), block.ObjectId) { LayerId = layer };
                     ReviewAppend(model, build, symbol);
                     build.Commit();
                     source.SaveAs(file, DwgVersion.Current);
@@ -190,6 +198,19 @@ public partial class Commands
                 }
                 using var check = SourceFile.Open(output);
                 if (check.Insunits != UnitsValue.Millimeters) throw new InvalidOperationException("Papiermaat niet in mm.");
+                using var inspect = check.TransactionManager.StartTransaction();
+                var circles = ((BlockTable)inspect.GetObject(check.BlockTableId, OpenMode.ForRead)).Cast<ObjectId>()
+                    .SelectMany(id => ((BlockTableRecord)inspect.GetObject(id, OpenMode.ForRead)).Cast<ObjectId>())
+                    .Select(id => inspect.GetObject(id, OpenMode.ForRead)).OfType<Circle>().ToList();
+                if (circles.Count == 0) throw new InvalidOperationException("Put ontbreekt in de publicatie.");
+                foreach (var put in circles)
+                {
+                    var type = (LinetypeTableRecord)inspect.GetObject(put.LinetypeId, OpenMode.ForRead);
+                    if (!LegendLinetypes.IsLocal(check, inspect, type.ObjectId) || type.NumDashes != 2
+                        || Math.Abs(type.DashLengthAt(0) - 1.5) > 1e-8 || Math.Abs(type.DashLengthAt(1) + .5) > 1e-8)
+                        throw new InvalidOperationException("Put op laag 0 heeft het lijnpatroon van de bronlaag verloren.");
+                }
+                inspect.Commit();
                 doc.Editor.WriteMessage("\nFILES directe DWG, eigen symbool, bronwissel, keuzes en beide publicaties -> OK");
             }
             finally
