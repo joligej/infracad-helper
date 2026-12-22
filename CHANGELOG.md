@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.45.1 (2026-12-22)
+
+- Bij grotere tekst konden invoervelden in **Instellingen** verdwijnen zodra het venster opende. De velden staan nu onder het label als ernaast te weinig ruimte is. Ook de keuzelijst voor het plaatsingspunt en de maten van de schaalbalk blijven leesbaar.
+- De opslag van legenda’s is gelijk aan die van 1.45.0. Bewaar bij de overstap vanaf 1.44.0 of eerder een kopie van je werkbestand.
+
 ## 1.45.0 (2026-12-22)
 
 - Bij **Genereren** kun je losse DWG's kiezen. Met **Bronbestanden** beheer je de koppelingen per legenda.
