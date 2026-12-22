@@ -103,14 +103,17 @@ public partial class Commands
             ownerId = owners[0];
         }
         var ms = (BlockTableRecord)tr.GetObject(ownerId, OpenMode.ForWrite);
-        using var br = new BlockReference(hadGeometry ? topLeft : ComputeInsertPoint(db, def.Settings), btrId);
+        bool paper = ownerId != SymbolUtilityServices.GetBlockModelSpaceId(db);
+        if (!hadGeometry)
+            topLeft = paper ? PaperInsertPoint(db, tr, registry, def, ms) : ComputeInsertPoint(db, def.Settings);
+        using var br = new BlockReference(topLeft, btrId);
         LegendBuilder.SetLegendDefaults(br, db);
         LegendBuilder.AppendEntity(ms, br);
         tr.AddNewlyCreatedDBObject(br, true);
 
         if (LegendManagement.TryGetEntityExtents(tr, br, out var builtBounds) && builtBounds.MaxPoint.X - builtBounds.MinPoint.X > maximumWidth + 2 * drawingSettings.ToModel(def.Settings.ViewportMarginMm) + 1e-8)
             throw new InvalidOperationException($"De bijgewerkte legenda is {(builtBounds.MaxPoint.X - builtBounds.MinPoint.X) / drawingSettings.ModelUnitsPerPaperMm:0.###} mm breed; beschikbaar is {maximumWidth / drawingSettings.ModelUnitsPerPaperMm:0.###} mm. Vergroot het venster of pas de indeling aan; er is niets gewijzigd.");
-        if (hadGeometry && LegendManagement.TryGetEntityExtents(tr, br, out var ext))
+        if ((hadGeometry || paper) && LegendManagement.TryGetEntityExtents(tr, br, out var ext))
         {
             var shift = new Vector3d(topLeft.X - ext.MinPoint.X, topLeft.Y - ext.MaxPoint.Y, 0);
             if (!shift.IsZeroLength())
@@ -125,6 +128,20 @@ public partial class Commands
         }
         LegendTimings.Record(db, def.Id, timer.ElapsedMilliseconds - analysisMs, $"analyse {analysisMs} ms, getekend");
         return UpdateResult.Updated;
+    }
+
+    private static Point3d PaperInsertPoint(Database db, Transaction tr, LegendRegistry registry,
+        LegendDefinition def, BlockTableRecord space)
+    {
+        Point3d? next = null;
+        foreach (var other in registry.Legends)
+        {
+            if (other.Id == def.Id || other.SpaceHandle != def.SpaceHandle
+                || !LegendManagement.TryGetGroupExtents(db, tr, other.GroupName, out var bounds)) continue;
+            if (next is null || bounds.MaxPoint.X + 20 > next.Value.X)
+                next = new Point3d(bounds.MaxPoint.X + 20, bounds.MaxPoint.Y, 0);
+        }
+        return next ?? new Point3d(20, ((Layout)tr.GetObject(space.LayoutId, OpenMode.ForRead)).PlotPaperSize.Y - 20, 0);
     }
 
     [CommandMethod("NLCS_LEGENDA", "NLCSLEGENDARESET", null, CommandFlags.Modal, null, "help-NLCSLEGENDARESET.html", "")]

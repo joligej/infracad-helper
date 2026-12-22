@@ -595,9 +595,7 @@ public partial class Commands
         string? symbolLayerName = null, string? symbolBlockName = null, string? symbolLabel = null,
         double symbolScale = 1.0, double symbolRotation = 0.0, bool symbolMirrorX = false)
     {
-        var prev = HostApplicationServices.WorkingDatabase;
         var xdb = new Database(true, true);
-        HostApplicationServices.WorkingDatabase = xdb;
         try
         {
             using (var tr = xdb.TransactionManager.StartTransaction())
@@ -635,7 +633,7 @@ public partial class Commands
                         TextString = symbolLabel ?? "XREF-PLACEMENT-SYMBOL",
                         LayerId = zeroLayer
                     };
-                    label.SetDatabaseDefaults();
+                    label.SetDatabaseDefaults(xdb);
                     symbol.AppendEntity(label); tr.AddNewlyCreatedDBObject(label, true);
                     using var symbolReference = new BlockReference(new Point3d(20, 0, 0), symbolId)
                     {
@@ -655,7 +653,6 @@ public partial class Commands
             xdb.Dispose();
             throw;
         }
-        finally { HostApplicationServices.WorkingDatabase = prev; }
     }
 
     private static void CreateXrefLineDwg(string path, string layerName, short colorIndex, double lengthM,
@@ -1502,6 +1499,14 @@ public partial class Commands
         }, message => ed.WriteMessage(message), "NlcsLegendaXrefReloadVerify");
     }
 
+    private static bool PlacementSymbols(AnalysisResult analysis)
+    {
+        var symbols = analysis.Entries.Where(e => e.SymbolLayer is not null).ToList();
+        return symbols.Count == 2 && symbols.Any(e => e.SourceLayers.Select(s => s.SourceIdentity)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(new[] { "PLACEMENTA", "PLACEMENTB" }))
+            && symbols.Any(e => e.SourceLayers.All(s => s.SourceIdentity == "PLACEMENTC") && e.SourceLayers.Any());
+    }
+
     [CommandMethod("NLCSLEGENDAXREFPLACEMENTTEST", CommandFlags.Modal)]
     public void NlcsLegendaXrefPlacementTest()
     {
@@ -1575,7 +1580,8 @@ public partial class Commands
                     var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
                     var analysis = DrawingAnalyzer.Analyze(db, tr, settings, selection, LoadCatalog(db), excluded);
                     var rows = analysis.Entries.Where(entry => entry.GeometryLayer is not null).ToList();
-                    analysisRows = rows.Count;
+                    analysisRows = analysis.Entries.Count;
+                    if (rows.Count != 2 || !PlacementSymbols(analysis)) throw new InvalidOperationException("Twee lijnen en twee symbolen verwacht.");
                     var red = rows.SingleOrDefault(entry => EntryAci(analysis, entry) == "1");
                     var green = rows.SingleOrDefault(entry => EntryAci(analysis, entry) == "3");
                     if (red is null || green is null)
@@ -1693,7 +1699,7 @@ public partial class Commands
                         tr, db, registry, explodedSettings, selection, blockId, preview, new Point3d(400, 0, 0));
                     explodedOwnership = AssertLegendHostOwnership(db, tr, definition.GroupName, blockId);
                     explodedText = CountTextInGroup(db, tr, definition.GroupName);
-                    explodedPlacementOk = explodedRows == 2
+                    explodedPlacementOk = explodedRows == 4 && PlacementSymbols(analysis)
                         && explodedOwnership.Members > 0 && explodedOwnership.Entities > 0
                         && explodedOwnership.MTexts > 0 && explodedOwnership.DbTexts == 0
                         && explodedText.dbText == 0 && explodedText.mText > 0;
@@ -1705,7 +1711,7 @@ public partial class Commands
 
                 string redAci = string.IsNullOrEmpty(redLayer) ? "geen" : ReadAci(db, redLayer);
                 string greenAci = string.IsNullOrEmpty(greenLayer) ? "geen" : ReadAci(db, greenLayer);
-                bool rowsOk = analysisRows == 2 && renderedRows == 2
+                bool rowsOk = analysisRows == 4 && renderedRows == 4
                     && System.Math.Abs(redLength - 12.0) < 0.01
                     && System.Math.Abs(greenLength - 3.0) < 0.01;
                 bool ownershipOk = ownership.Members > 0 && ownership.Entities > 0
@@ -1790,7 +1796,7 @@ public partial class Commands
                 var analysis = DrawingAnalyzer.Analyze(
                     db, tr, definition.Settings, catalog: DescriptionCatalog.Default(), excludedIds: excluded);
                 var rows = analysis.Entries.Where(entry => entry.GeometryLayer is not null).ToList();
-                analyzedRows = rows.Count;
+                analyzedRows = analysis.Entries.Count;
                 var red = rows.SingleOrDefault(entry => EntryAci(analysis, entry) == "1");
                 var green = rows.SingleOrDefault(entry => EntryAci(analysis, entry) == "3");
                 if (red is null || green is null)
@@ -1799,7 +1805,7 @@ public partial class Commands
                 greenLayer = green.GeometryLayer!;
                 redLength = red.Metric.Length;
                 greenLength = green.Metric.Length;
-                rowsOk = rows.Count == 2
+                rowsOk = rows.Count == 2 && PlacementSymbols(analysis)
                     && System.Math.Abs(redLength - 12.0) < 0.01
                     && System.Math.Abs(greenLength - 3.0) < 0.01;
 
@@ -1858,7 +1864,7 @@ public partial class Commands
             string greenAci = ReadAci(db, greenLayer);
             var fingerprint = ReadPlacementFingerprint(db);
             bool blocksOk = fingerprint.Groups == 1 && fingerprint.LegendBlocks == 1 && fingerprint.RegistryEntries == 1;
-            bool allOk = error == "geen" && analyzedRows == 2 && updatedRows == 2 && rowsOk
+            bool allOk = error == "geen" && analyzedRows == 4 && updatedRows == 4 && rowsOk
                 && stableIdentity && stablePosition && settingsOk && textOk && ownershipOk
                 && redAci == "1" && greenAci == "3" && blocksOk;
             ed.WriteMessage($"\nPLACEMENTVERIFY heropenen: regels={analyzedRows} update={updatedRows} rood={redLength:0.#} m/{redAci} groen={greenLength:0.#} m/{greenAci} -> {(rowsOk && redAci == "1" && greenAci == "3" ? "OK" : "FAIL")}");

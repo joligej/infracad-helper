@@ -98,27 +98,35 @@ public partial class Commands
         return choices;
     }
 
-    private static IReadOnlyList<ManualEntry> LayerChoices(Database db, LegendSettings settings, string prefix = "")
+    internal static IEnumerable<Entity> ExampleEntities(Database db, Transaction tr, bool includeXrefs,
+        List<BlockReference>? parents = null)
     {
-        using var tr = db.TransactionManager.StartTransaction();
         var excluded = LegendManagement.CollectManagedIds(db, tr, LegendStore.Load(db, tr));
-        var blocks = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        var patterns = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var model = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForRead);
         var visited = new HashSet<ObjectId>();
         IEnumerable<Entity> Sources(BlockTableRecord definition)
         {
-            if (!visited.Add(definition.ObjectId) || prefix.Length > 0 && definition.IsFromExternalReference) yield break;
+            if (!visited.Add(definition.ObjectId) || !includeXrefs && definition.IsFromExternalReference) yield break;
             foreach (ObjectId id in definition)
             {
                 if (excluded.Contains(id) || tr.GetObject(id, OpenMode.ForRead) is not Entity entity) continue;
                 yield return entity;
-                if (entity is BlockReference reference)
-                    foreach (var child in Sources((BlockTableRecord)tr.GetObject(reference.BlockTableRecord, OpenMode.ForRead)))
-                        yield return child;
+                if (entity is not BlockReference reference) continue;
+                parents?.Add(reference);
+                foreach (var child in Sources((BlockTableRecord)tr.GetObject(reference.BlockTableRecord, OpenMode.ForRead)))
+                    yield return child;
+                if (parents is not null) parents.RemoveAt(parents.Count - 1);
             }
         }
-        foreach (var entity in Sources(model))
+        return Sources(model);
+    }
+
+    private static IReadOnlyList<ManualEntry> LayerChoices(Database db, LegendSettings settings, string prefix = "")
+    {
+        using var tr = db.TransactionManager.StartTransaction();
+        var blocks = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var patterns = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entity in ExampleEntities(db, tr, includeXrefs: prefix.Length == 0))
         {
             var names = entity is BlockReference ? blocks : patterns;
             string? name = entity switch

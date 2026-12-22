@@ -858,17 +858,27 @@ public static class LegendBuilder
         {
             if (ManualSource(layer) is not { } source) return null;
             using var read = source.TransactionManager.StartTransaction();
-            var model = (BlockTableRecord)read.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(source), OpenMode.ForRead);
-            foreach (ObjectId id in model)
+            var parents = new List<BlockReference>();
+            foreach (var entity in Commands.ExampleEntities(source, read, includeXrefs: false, parents))
             {
-                if (read.GetObject(id, OpenMode.ForRead) is not BlockReference br
+                if (entity is not BlockReference br
+                    || ((BlockTableRecord)read.GetObject(br.BlockTableRecord, OpenMode.ForRead)).IsFromExternalReference
                     || !br.Layer.Equals(LayerNaming.LocalName(layer), StringComparison.OrdinalIgnoreCase)
                     || !DrawingAnalyzer.BlockName(br, read).Equals(LayerNaming.LocalName(block), StringComparison.OrdinalIgnoreCase)) continue;
-                var style = DrawingAnalyzer.EntityLayerStyle(br, read);
+                LayerDisplayStyle? parent = null, parentLayer = null;
+                foreach (var reference in parents)
+                {
+                    parentLayer = DrawingAnalyzer.EntityLayerStyle(reference, read, parentLayer);
+                    parent = DrawingAnalyzer.EntityStyle(reference, read, parent, parentLayer);
+                }
+                var layerStyle = DrawingAnalyzer.EntityLayerStyle(br, read, parentLayer);
+                var style = DrawingAnalyzer.EntityStyle(br, read, parent, layerStyle);
+                var types = (LinetypeTable)read.GetObject(source.LinetypeTableId, OpenMode.ForRead);
+                style.FileLinetype = SourceFile.From(types[style.Linetype]);
+                layerStyle.FileLinetype = SourceFile.From(types[layerStyle.Linetype]);
                 return new SymbolSample(block, "", SymbolTransform.Identity)
                 {
-                    File = SourceFile.From(id), InsertionLayerStyle = style,
-                    InsertionStyle = DrawingAnalyzer.EntityStyle(br, read, null, style)
+                    File = SourceFile.From(br.ObjectId), InsertionLayerStyle = layerStyle, InsertionStyle = style
                 };
             }
             throw new InvalidOperationException($"Symbool '{block}' ontbreekt op laag '{layer}'.");

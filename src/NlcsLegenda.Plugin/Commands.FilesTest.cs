@@ -149,11 +149,45 @@ public partial class Commands
                 using (var move = db.TransactionManager.StartTransaction())
                 {
                     MoveLegend(db, move, def, paper, new Point3d(20, 200, 0));
+                    var copy = def.Clone();
+                    copy.Id = Guid.NewGuid().ToString("N");
+                    copy.GroupName = LegendRegistry.NewGroupName();
+                    copy.Name = reg.NextDefaultName();
+                    reg.Add(copy);
+                    if (BuildManagedLegend(db, move, reg, copy, out _, out _, refresh: true) != UpdateResult.Updated
+                        || !LegendManagement.TryGetGroupExtents(db, move, def.GroupName, out var original)
+                        || !LegendManagement.TryGetGroupExtents(db, move, copy.GroupName, out var duplicate)
+                        || Math.Abs(duplicate.MinPoint.X - original.MaxPoint.X - 20) > 1e-5
+                        || Math.Abs(duplicate.MaxPoint.Y - original.MaxPoint.Y) > 1e-5)
+                        throw new InvalidOperationException("Kopie staat niet naast de legenda op het blad.");
                     LegendStore.Save(db, move, reg);
                     move.Commit();
                 }
                 Publish(paper);
                 db.DetachXref(xref);
+                using (var source = SourceFile.Open(file))
+                {
+                    using var edit = source.TransactionManager.StartTransaction();
+                    var parent = ReviewBlock(source, edit, "GROEP");
+                    var model = ReviewModel(source, edit);
+                    var put = model.Cast<ObjectId>().Select(id => edit.GetObject(id, OpenMode.ForRead)).OfType<BlockReference>().Single();
+                    using var child = new BlockReference(Point3d.Origin, put.BlockTableRecord) { LayerId = put.LayerId, ColorIndex = 0 };
+                    ReviewAppend(parent, edit, child);
+                    put.UpgradeOpen();
+                    put.Erase();
+                    using var group = new BlockReference(Point3d.Origin, parent.ObjectId) { ColorIndex = 6 };
+                    ReviewAppend(model, edit, group);
+                    edit.Commit();
+                    source.SaveAs(file, DwgVersion.Current);
+                }
+                using (var nested = db.TransactionManager.StartTransaction())
+                {
+                    var choice = BuildLayerChoices(db, def.Settings).Single(m => m.SymbolBlock == "PUT");
+                    using var imports = new LegendBuilder.SymbolImportSession(db, nested) { Files = def.Settings.SourceFiles };
+                    if (imports.ManualSymbol(choice.Layer, "PUT")?.InsertionStyle?.Color.ColorIndex != 6)
+                        throw new InvalidOperationException("Genest symbool volgt de kleur van het bovenliggende blok niet.");
+                    nested.Commit();
+                }
                 using var check = SourceFile.Open(output);
                 if (check.Insunits != UnitsValue.Millimeters) throw new InvalidOperationException("Papiermaat niet in mm.");
                 doc.Editor.WriteMessage("\nFILES directe DWG, eigen symbool, bronwissel, keuzes en beide publicaties -> OK");
