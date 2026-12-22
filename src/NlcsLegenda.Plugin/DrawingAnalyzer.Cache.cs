@@ -31,9 +31,9 @@ public static partial class DrawingAnalyzer
         private static void FileProperties(JsonTypeInfo info)
         {
             if (info.Type != typeof(SymbolSample) && info.Type != typeof(LayerSample)) return;
-            foreach (var property in info.Properties)
-                if (property.PropertyType == typeof(ObjectId) || property.PropertyType == typeof(IReadOnlySet<ObjectId>))
-                    property.ShouldSerialize = (_, _) => false;
+            foreach (var property in info.Properties.Where(p => p.PropertyType == typeof(ObjectId)
+                || p.PropertyType == typeof(IReadOnlySet<ObjectId>)))
+                property.ShouldSerialize = (_, _) => false;
         }
 
         private sealed record Unmapped(string Layer, NlcsDrawType Type, int Count);

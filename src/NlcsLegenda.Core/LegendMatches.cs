@@ -41,14 +41,13 @@ public sealed class LegendMatches
             if (entry.IsManual && entry.Element.StartsWith("EIGEN_", StringComparison.Ordinal))
                 found.UnionWith(byRow[entry.Element["EIGEN_".Length..]]);
             if (entry.IsManual)
-                foreach (var row in own)
-                    if (LegendComposition.SameManualRow(row.OrderKey, entry)) found.Add(row);
+                found.UnionWith(own.Where(row => LegendComposition.SameManualRow(row.OrderKey, entry)));
             foreach (var source in entry.Sources)
             {
                 var id = new Key(source.Id, source.Status, source.Type);
                 if ((source.DrawingId.Length == 0 ? byId : legacy).TryGetValue(id, out var old)) found.UnionWith(old);
                 foreach (string key in source.IdentityKeys)
-                    if (byObject.TryGetValue(id with { Id = key }, out var rows)) found.UnionWith(rows);
+                    found.UnionWith(byObject.GetValueOrDefault(id with { Id = key }) ?? Enumerable.Empty<SavedLegendRow>());
             }
             _rows[entry] = found.ToList();
             foreach (var row in found)

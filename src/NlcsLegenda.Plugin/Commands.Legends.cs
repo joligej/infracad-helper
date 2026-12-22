@@ -272,9 +272,8 @@ public partial class Commands
         {
             var registry = LegendStore.Load(db, batch);
             var active = LegendManagement.ActiveRegistry(db, batch, registry);
-            foreach (var def in active.Legends)
+            foreach (var def in active.Legends.Where(d => !changedOnly || d.Settings.SourceFiles.Count > 0))
             {
-                if (changedOnly && def.Settings.SourceFiles.Count == 0) continue;
                 try
                 {
                     if (changedOnly && def.SourceStamp == SourceFile.Stamp(def.Settings, hashes))

@@ -68,13 +68,13 @@ internal static class LegendPublication
         }
 
         int count = 0;
-        foreach (var legend in registry.Legends)
+        foreach (var legend in registry.Legends.Where(l => groups.Contains(l.GroupName)))
         {
-            if (!groups.Contains(legend.GroupName)) continue;
             var group = (Group)tr.GetObject(groups.GetAt(legend.GroupName), OpenMode.ForRead);
             int before = members.Count;
-            foreach (var entity in LegendManagement.Entities(group.GetAllEntityIds(), tr, OpenMode.ForRead))
-                if (entity.OwnerId == space && Visible(entity)) members.Add(entity.ObjectId);
+            foreach (var entity in LegendManagement.Entities(group.GetAllEntityIds(), tr, OpenMode.ForRead)
+                         .Where(e => e.OwnerId == space && Visible(e)))
+                members.Add(entity.ObjectId);
             if (members.Count > before) count++;
         }
         if (count == 0) throw new InvalidOperationException("Geen zichtbare legenda's in deze ruimte.");
@@ -87,7 +87,7 @@ internal static class LegendPublication
         using var sequence = order.GetFullDrawOrder(0);
         using var ids = new ObjectIdCollection(sequence.Cast<ObjectId>().Where(members.Contains).ToArray());
         if (ids.Count != members.Count) throw new InvalidOperationException("De tekenvolgorde is onvolledig.");
-        string file = Path.Combine(Path.GetDirectoryName(target)!, Guid.NewGuid().ToString("N") + ".dwg");
+        string file = Path.Join(Path.GetDirectoryName(target)!, Guid.NewGuid().ToString("N") + ".dwg");
         try
         {
             using (var output = new Database(true, true))
@@ -110,12 +110,12 @@ internal static class LegendPublication
                     {
                         var block = (BlockTableRecord)write.GetObject(id, OpenMode.ForRead);
                         if (block.IsFromExternalReference) throw new InvalidOperationException("Een voorbeeld verwijst nog naar een xref.");
-                        foreach (ObjectId child in block.Cast<ObjectId>().ToArray())
+                        foreach (var entity in block.Cast<ObjectId>().ToArray()
+                                     .Select(id => write.GetObject(id, OpenMode.ForRead)).OfType<Entity>().Where(e => e is not Viewport))
                         {
-                            if (write.GetObject(child, OpenMode.ForRead) is not Entity entity || entity is Viewport) continue;
                             if (entity is UnderlayReference or PointCloud or PointCloudEx || entity is RasterImage and not Wipeout)
                                 throw new InvalidOperationException("Een voorbeeld bevat een gekoppelde onderlegger, puntenwolk of afbeelding. Kies een zelfstandig voorbeeld.");
-                            write.GetObject(child, OpenMode.ForWrite, false, true);
+                            write.GetObject(entity.ObjectId, OpenMode.ForWrite, false, true);
                             if (!Printable(entity, write)) { entity.Erase(); continue; }
                             if (entity is Hatch hatch && hatch.Associative)
                             {

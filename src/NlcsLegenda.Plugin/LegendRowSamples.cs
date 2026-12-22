@@ -212,12 +212,16 @@ internal static class LegendRowSamples
         if (missing.Count == 0) return false;
         var settings = legend.Settings;
         var choices = new RowChoiceIndex(settings.RowChoices);
-        foreach (var row in legend.Rows.Where(r => missing.Contains(r.Id)))
+        bool Expected(SavedLegendRow row)
         {
-            if (row.OrderKey.EndsWith("\"blank\"]", StringComparison.Ordinal) || Hidden(row, settings, analysis)) continue;
-            if (!row.Manual && !settings.RetainMissingRows) continue;
-            if (row.Manual && settings.ManualEntries.Any(m => !settings.IsDrawTypeIncluded(m.Type)
-                && LegendComposition.Matches(row, m.ToLegendEntry()))) continue;
+            if (!missing.Contains(row.Id) || row.OrderKey.EndsWith("\"blank\"]", StringComparison.Ordinal)
+                || Hidden(row, settings, analysis)) return false;
+            if (!row.Manual) return settings.RetainMissingRows;
+            return !settings.ManualEntries.Any(m => !settings.IsDrawTypeIncluded(m.Type)
+                && LegendComposition.Matches(row, m.ToLegendEntry()));
+        }
+        foreach (var row in legend.Rows.Where(Expected))
+        {
             var excluded = choices.Find(row.Sources).Concat(settings.RowChoices.Where(c => c.SavedRowId == row.Id))
                 .Distinct().LastOrDefault(c => c.Excluded.HasValue)?.Excluded;
             if (!(excluded ?? row.ExclusionKeys.Any(settings.IsEntryExcluded))) return true;

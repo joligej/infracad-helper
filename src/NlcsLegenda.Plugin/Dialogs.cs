@@ -339,14 +339,22 @@ internal sealed class SettingsDialog : LegendDialog
             XrefChoice());
         sources.Controls[0].Controls.Add(xrefs);
         root.Controls.Add(sources);
+
+        var area = Group("Kaartgebied");
+        root.Controls.Add(area);
+        var fields = area.Controls[0];
         var sourceSummary = new Label { AutoSize = true };
+        fields.Controls.Add(sourceSummary);
         var pickViews = new Button { Text = "Kaartvensters kiezen…", AutoSize = true };
+        fields.Controls.Add(pickViews);
         pickViews.Click += (_, _) => { _sourcePicker?.Invoke(this, _settings); SyncAll(); };
         var clearViews = new Button { Text = "Kaartgebied wissen", AutoSize = true };
+        fields.Controls.Add(clearViews);
         clearViews.Click += (_, _) => { _settings.SourceViewportHandles.Clear(); SyncAll(); };
         var appearance = BoundCheck("Laagweergave uit de gekozen kaartvensters", () => _settings.UseViewportAppearance, v => _settings.UseViewportAppearance = v);
+        fields.Controls.Add(appearance);
         var sourceHint = new Label { AutoSize = true };
-        root.Controls.Add(Group("Kaartgebied", sourceSummary, pickViews, clearViews, appearance, sourceHint));
+        fields.Controls.Add(sourceHint);
         void RefreshSources()
         {
             int files = _settings.SourceFiles.Count;

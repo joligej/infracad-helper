@@ -44,13 +44,13 @@ public partial class Commands
                 var def = new LegendDefinition { GroupName = LegendRegistry.NewGroupName(), Name = "Controle DWG" };
                 reg.Add(def);
                 def.Settings.SourceFiles.Add(file);
-                void Build(int expected)
+                void Build(Transaction current, int expected)
                 {
-                    if (BuildManagedLegend(db, tr, reg, def, out int rows, out var note, refresh: true) != UpdateResult.Updated || rows != expected)
+                    if (BuildManagedLegend(db, current, reg, def, out int rows, out var note, refresh: true) != UpdateResult.Updated || rows != expected)
                         throw new InvalidOperationException($"Verwacht {expected} regels, gevonden {rows}. {note}");
                 }
 
-                Build(3);
+                Build(tr, 3);
                 if (def.SourceStamp != SourceFile.Stamp(def.Settings, new()) || def.SourceStamp.Length == 0)
                     throw new InvalidOperationException("Broncontrole ontbreekt.");
                 var table = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
@@ -66,16 +66,16 @@ public partial class Commands
                         Description = "Eigen " + link.Label, LinkedSources = entry.Sources.ToList(),
                         Link = link, ExampleMode = ExampleMode.FollowSource });
                 }
-                string CheckExamples()
+                string CheckExamples(Transaction current)
                 {
-                    BuildManagedLegend(db, tr, reg, own, out _, out _);
+                    BuildManagedLegend(db, current, reg, own, out _, out _);
                     var examples = own.Rows.Where(r => r.Manual).ToList();
                     if (examples.Count != 2 || examples.Any(r => r.SourceDisplay.Count == 0
                         || ExampleDisplay.Difference(r.SourceDisplay, r.ExampleDisplay).Length > 0))
                         throw new InvalidOperationException("Gekoppelde voorbeelden uit een losse DWG wijken af.");
                     return examples.Single(r => r.Description.Contains("-WATER-G")).ExampleDisplay.Single().Color;
                 }
-                string color = CheckExamples();
+                string color = CheckExamples(tr);
                 own = LegendArchive.Unpack(LegendArchive.Pack(reg)).FindById(own.Id)!;
                 reg.Legends[^1] = own;
                 using (var source = SourceFile.Open(file))
@@ -87,7 +87,7 @@ public partial class Commands
                     edit.Commit();
                     source.SaveAs(file, DwgVersion.Current);
                 }
-                if (CheckExamples() == color) throw new InvalidOperationException("Gekoppelde lijn volgt de bronkleur niet.");
+                if (CheckExamples(tr) == color) throw new InvalidOperationException("Gekoppelde lijn volgt de bronkleur niet.");
                 var ownBlock = ReviewBlock(db, tr, "NLCS_LEGENDA_EIGEN");
                 var unused = ReviewBlock(db, tr, "NLCS_LEGENDA_" + Guid.NewGuid().ToString("N"));
                 var unusedId = unused.ObjectId;
@@ -103,37 +103,57 @@ public partial class Commands
                 var gasRow = def.Rows.Single(r => r.Sources.Any(s => s.Layer.EndsWith("-GAS-G")));
                 def.Settings.RowChoices.Add(new() { Sources = water.Sources.ToList(), Description = "Drinkwater test" });
                 def.Settings.RowChoices.Add(new() { Sources = gasRow.Sources.ToList(), Excluded = true });
-                Build(3);
+                Build(tr, 3);
                 def.Settings.ManualEntries.Clear();
-                Build(2);
+                Build(tr, 2);
                 LegendComposition.Lock(def);
                 var initial = def.Rows.Select(r => r.Id).ToHashSet();
+                LegendStore.Save(db, tr, reg);
+                tr.Commit();
+
                 var xref = db.AttachXref(file, "leidingen");
+                using var switchSource = db.TransactionManager.StartTransaction();
                 using var reference = new BlockReference(Point3d.Origin, xref);
-                ReviewAppend(ReviewModel(db, tr), tr, reference);
+                ReviewAppend(ReviewModel(db, switchSource), switchSource, reference);
                 def.Settings.IncludeXrefLayers = true;
                 foreach (bool external in new[] { false, true })
                 {
                     def.Settings.SourceFiles = external ? new() { file } : new();
-                    SourceFile.Reconnect(db, tr, def);
+                    SourceFile.Reconnect(db, switchSource, def);
                     own.Settings.SourceFiles = def.Settings.SourceFiles.ToList();
                     own.Settings.IncludeXrefLayers = true;
-                    SourceFile.Reconnect(db, tr, own);
+                    SourceFile.Reconnect(db, switchSource, own);
                     if (own.Settings.ManualEntries.Any(m => (m.Link!.SourceName.Length > 0) != external))
                         throw new InvalidOperationException("Gekoppelde regel is niet van bron gewisseld.");
-                    CheckExamples();
-                    Build(2);
+                    CheckExamples(switchSource);
+                    Build(switchSource, 2);
                     if (!initial.SetEquals(def.Rows.Select(r => r.Id)) || !def.Rows.Any(r => r.Description == "Drinkwater test")
                         || def.Rows.Any(r => r.Sources.Any(s => s.Layer.EndsWith("-GAS-G"))))
                         throw new InvalidOperationException("Keuzes bij bronwissel verloren.");
                 }
 
-                var layouts = (DBDictionary)tr.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
-                var paper = layouts.Cast<System.Collections.DictionaryEntry>().Select(p => (Layout)tr.GetObject((ObjectId)p.Value!, OpenMode.ForRead))
+                var layouts = (DBDictionary)switchSource.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
+                var paper = layouts.Cast<System.Collections.DictionaryEntry>().Select(p => (Layout)switchSource.GetObject((ObjectId)p.Value!, OpenMode.ForRead))
                     .First(l => !l.ModelType).BlockTableRecordId;
-                LegendPublication.Write(db, tr, reg, output, SymbolUtilityServices.GetBlockModelSpaceId(db));
-                MoveLegend(db, tr, def, paper, new Point3d(20, 200, 0));
-                LegendPublication.Write(db, tr, reg, output, paper);
+                LegendStore.Save(db, switchSource, reg);
+                switchSource.Commit();
+
+                void Publish(ObjectId space)
+                {
+                    using var read = db.TransactionManager.StartTransaction();
+                    LegendPublication.Write(db, read, LegendStore.Load(db, read), output, space);
+                    read.Commit();
+                }
+
+                Publish(SymbolUtilityServices.GetBlockModelSpaceId(db));
+                using (var move = db.TransactionManager.StartTransaction())
+                {
+                    MoveLegend(db, move, def, paper, new Point3d(20, 200, 0));
+                    LegendStore.Save(db, move, reg);
+                    move.Commit();
+                }
+                Publish(paper);
+                db.DetachXref(xref);
                 using var check = SourceFile.Open(output);
                 if (check.Insunits != UnitsValue.Millimeters) throw new InvalidOperationException("Papiermaat niet in mm.");
                 doc.Editor.WriteMessage("\nFILES directe DWG, eigen symbool, bronwissel, keuzes en beide publicaties -> OK");

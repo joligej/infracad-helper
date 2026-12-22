@@ -132,9 +132,8 @@ public static class LegendComposition
             void Refresh(List<SourceRow> previous, List<SourceRow> current)
             {
                 var byKey = current.Where(r => changed.Contains(r.SelectionKey)).ToLookup(r => r.SelectionKey);
-                foreach (var old in previous.Where(r => changed.Contains(r.SelectionKey)))
-                    if (byKey[old.SelectionKey].FirstOrDefault() is { } updated)
-                        old.Sources = new(updated.Sources);
+                foreach (var old in previous.Where(r => byKey.Contains(r.SelectionKey)))
+                    old.Sources = new(byKey[old.SelectionKey].First().Sources);
             }
             Refresh(original.SourceRows, legend.Settings.SourceRows);
             Refresh(original.FinalSourceRows, legend.Settings.FinalSourceRows);

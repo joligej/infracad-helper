@@ -78,9 +78,9 @@ internal sealed record SourceFile(string Path, string Version, long Handle)
                 map[item] = item with { DrawingId = target.Id, Id = target.Name.ToUpperInvariant() + ":" + item.SourceHandle,
                     Layer = target.Name + "|" + LayerNaming.LocalName(item.Layer) };
         }
-        foreach (var manual in settings.ManualEntries)
+        foreach (var link in settings.ManualEntries.Select(m => m.Link).OfType<LegendObjectLink>()
+            .Where(l => l is { Component.Length: 0, MapViewportHandle.Length: 0 }))
         {
-            if (manual.Link is not { Component.Length: 0, MapViewportHandle.Length: 0 } link) continue;
             var targets = drawings.Where(d => d.Fingerprint == link.DrawingId).ToArray();
             if (targets.Length != 1) continue;
             var target = targets[0];
@@ -117,9 +117,8 @@ internal sealed record SourceFile(string Path, string Version, long Handle)
     {
         if (settings.SourceFiles.Count == 0) return "";
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var path in settings.SourceFiles.Append(settings.ProjectDescriptionsPath))
+        foreach (var path in settings.SourceFiles.Append(settings.ProjectDescriptionsPath).Where(p => !string.IsNullOrWhiteSpace(p)))
         {
-            if (string.IsNullOrWhiteSpace(path)) continue;
             if (!hashes.TryGetValue(path, out string? digest)) hashes[path] = digest = Hash(path);
             hash.AppendData(System.Text.Encoding.UTF8.GetBytes(path));
             hash.AppendData(Convert.FromHexString(digest));
