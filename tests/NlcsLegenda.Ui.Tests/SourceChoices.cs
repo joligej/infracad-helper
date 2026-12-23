@@ -28,6 +28,9 @@ internal static partial class Program
         Check(ok.Enabled && form.Selected == b, "Gekozen bronobject komt overeen met de regel");
         search.Text = "*gro* riool bestaand geometrie";
         Check(grid.RowCount == 1 && !ok.Enabled && form.Selected is null, "Geen koppeling aan een weggefilterde bron");
+        search.Text = "onbekende laag";
+        Check(grid.RowCount == 0 && !ok.Enabled && Descendants(form).OfType<Label>().Any(l => l.Text == "Geen zoekresultaten"),
+            "Zoekopdracht zonder resultaat geeft geen oude keuze terug");
         search.Clear();
         Descendants(form).OfType<CheckBox>().Single(c => c.Text.StartsWith("Alleen")).Checked = false;
         Check(grid.RowCount == 3, "Ook andere bronnen met dezelfde status, zonder bewaarde regels");

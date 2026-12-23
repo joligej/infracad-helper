@@ -158,6 +158,14 @@ public partial class Commands
         settings.RowChoices.Add(link);
         if (Read().Entries.Single().Sources.Single() != trees[1])
             throw new InvalidOperationException("Gekozen boom ontbreekt na opnieuw koppelen.");
+        using var line = new Line(Point3d.Origin, new Point3d(20, 0, 0)) { LayerId = ReviewLayer(db, tr, "N-WE-RI-GWA-G") };
+        ReviewAppend(ReviewModel(db, tr), tr, line);
+        var local = DrawingAnalyzer.Analyze(db, tr, settings, new[] { line.ObjectId }).Entries.Single().Sources.Single();
+        link.Sources[0] = local;
+        if (Read().Entries.Single().Sources.Single() != local)
+            throw new InvalidOperationException("Gekozen lijn uit de hoofdtekening ontbreekt.");
+        link.Sources[0] = local with { DrawingId = Guid.NewGuid().ToString() };
+        Empty();
         row.Manual = false;
         settings.RowChoices.Remove(link);
         legend.Scope = LegendScope.WholeDrawing;

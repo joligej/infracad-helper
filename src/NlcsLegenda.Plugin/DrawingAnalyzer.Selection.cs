@@ -71,14 +71,15 @@ public static partial class DrawingAnalyzer
                 string drawingId = db.FingerprintGuid.ToString();
                 var local = group.Where(s => s.DrawingId == drawingId && s.Id == ":" + s.SourceHandle)
                     .DistinctBy(s => s.SourceHandle).ToDictionary(s => s.SourceHandle);
-                foreach (var id in LegendManagement.ResolveHandles(db, local.Keys, out _))
+                bool SameLocalObject(ObjectId id) => tr.GetObject(id, OpenMode.ForRead) is Entity entity
+                    && entity.OwnerId == model && local.TryGetValue(id.NonForwardedHandle.ToString(), out var source)
+                    && Matches(entity, source);
+
+                var ids = LegendManagement.ResolveHandles(db, local.Keys, out _);
+                foreach (var id in ids.Where(SameLocalObject))
                 {
-                    if (tr.GetObject(id, OpenMode.ForRead) is Entity entity && entity.OwnerId == model
-                        && local.TryGetValue(id.NonForwardedHandle.ToString(), out var source) && Matches(entity, source))
-                    {
-                        saved[id] = source;
-                        inserts.Add(id);
-                    }
+                    saved[id] = local[id.NonForwardedHandle.ToString()];
+                    inserts.Add(id);
                 }
             }
             if (name.Length == 0 || name.Contains('|') || !settings.IsXrefIncluded(name)) continue;

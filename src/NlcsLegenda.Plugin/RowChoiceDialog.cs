@@ -123,7 +123,8 @@ internal sealed class SourceMatchDialog : LegendDialog
             }
             _list.CurrentCell = index < 0 ? null : _list.Rows[index].Cells[0];
             if (index < 0) _list.ClearSelection();
-            count.Text = $"{_list.Rows.Count} van {rows.Count}";
+            count.Text = rows.Count == 0 ? "Geen geschikte bron gevonden"
+                : _list.Rows.Count == 0 ? "Geen zoekresultaten" : $"{_list.Rows.Count} van {rows.Count}";
             SelectRow();
         }
         void LoadSources(IEnumerable<LegendEntry> entries, bool initial)

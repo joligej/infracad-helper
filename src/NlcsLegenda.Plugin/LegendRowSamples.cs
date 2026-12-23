@@ -163,7 +163,6 @@ internal static class LegendRowSamples
             if (visible.Contains(row.Id) && (own || legend.Settings.RetainMissingRows)
                 && (own || !sources.All(s => analysis.SuppressedSourceIds.Contains(s.Id))))
             {
-
                 var saved = row.RetainedEntry();
                 var xrefs = sources.Select(s => LayerNaming.SourceName(s.Layer))
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
