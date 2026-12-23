@@ -68,15 +68,17 @@ public static partial class DrawingAnalyzer
             if (name.Length == 0 && saved is not null)
             {
                 var model = SymbolUtilityServices.GetBlockModelSpaceId(db);
-                foreach (var source in group)
+                string drawingId = db.FingerprintGuid.ToString();
+                var local = group.Where(s => s.DrawingId == drawingId && s.Id == ":" + s.SourceHandle)
+                    .DistinctBy(s => s.SourceHandle).ToDictionary(s => s.SourceHandle);
+                foreach (var id in LegendManagement.ResolveHandles(db, local.Keys, out _))
                 {
-                    if (source.DrawingId != db.FingerprintGuid.ToString() || source.Id != ":" + source.SourceHandle
-                        || !long.TryParse(source.SourceHandle, System.Globalization.NumberStyles.HexNumber, null, out long handle)
-                        || !db.TryGetObjectId(new Handle(handle), out var id) || id.IsErased
-                        || tr.GetObject(id, OpenMode.ForRead) is not Entity entity || entity.OwnerId != model
-                        || !Matches(entity, source)) continue;
-                    saved[id] = source;
-                    inserts.Add(id);
+                    if (tr.GetObject(id, OpenMode.ForRead) is Entity entity && entity.OwnerId == model
+                        && local.TryGetValue(id.NonForwardedHandle.ToString(), out var source) && Matches(entity, source))
+                    {
+                        saved[id] = source;
+                        inserts.Add(id);
+                    }
                 }
             }
             if (name.Length == 0 || name.Contains('|') || !settings.IsXrefIncluded(name)) continue;
@@ -125,13 +127,10 @@ public static partial class DrawingAnalyzer
             {
                 var matches = handles[id.NonForwardedHandle.ToString()];
                 if (!matches.Any() || id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not Entity entity) continue;
-                foreach (var source in matches)
-                {
-                    if (!Matches(entity, source)) continue;
-                    if (saved is not null) saved[id] = AtInsert(source);
-                    found++;
-                    break;
-                }
+                var source = matches.FirstOrDefault(s => Matches(entity, s));
+                if (source is null) continue;
+                if (saved is not null) saved[id] = AtInsert(source);
+                found++;
             }
             if (found == 0) continue;
             inserts.Add(insert);

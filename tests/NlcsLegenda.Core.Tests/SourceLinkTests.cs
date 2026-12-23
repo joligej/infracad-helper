@@ -66,6 +66,27 @@ public class SourceLinkTests
     }
 
     [Fact]
+    public void MergedSourcesDoNotTakeTheLastRowId()
+    {
+        var first = Pipe("bron:1");
+        var second = Pipe("bron:2");
+        var legend = new LegendDefinition();
+        foreach (var pipe in new[] { first, second })
+        {
+            var row = new SavedLegendRow { Status = pipe.Status, SampleBlock = "oud" };
+            legend.Rows.Add(row);
+            LegendContinuity.LinkRow(legend.Settings, row.RetainedEntry(), pipe, keepExample: false);
+        }
+        var merged = new LegendEntry
+        {
+            Discipline = "WE", Hoofdgroep = "RI", Element = "GWA", Description = "Riool",
+            Status = first.Status, Sources = first.Sources.Concat(second.Sources).ToArray()
+        };
+        var result = LegendComposition.Apply(legend, new[] { merged });
+        Assert.Empty(Assert.Single(result.Entries).ApprovedRowId);
+    }
+
+    [Fact]
     public void ExistingLinkCannotBeTakenByAnotherRowOrChangedToAnotherStatus()
     {
         var entry = Pipe("bron:1");

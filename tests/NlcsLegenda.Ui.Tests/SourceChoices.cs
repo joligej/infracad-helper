@@ -32,6 +32,6 @@ internal static partial class Program
         Descendants(form).OfType<CheckBox>().Single(c => c.Text.StartsWith("Alleen")).Checked = false;
         Check(grid.RowCount == 3, "Ook andere bronnen met dezelfde status, zonder bewaarde regels");
         Descendants(form).OfType<Button>().Single(b => b.Text == "Andere bronnen zoeken").PerformClick();
-        Check(reads == 1 && grid.RowCount == 1 && grid.Rows[0].Tag == other, "Pas op verzoek ook buiten de oude selectie zoeken");
+        Check(reads == 1 && grid.RowCount == 1 && ReferenceEquals(grid.Rows[0].Tag, other), "Pas op verzoek ook buiten de oude selectie zoeken");
     }
 }

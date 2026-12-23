@@ -36,7 +36,9 @@ internal sealed class XrefInclusionDialog : LegendDialog
         var all = new Button { AutoSize = true };
         var none = new Button { AutoSize = true };
         var own = new Button { Text = "Alleen eigen keuzes", AutoSize = true, Visible = _selection.AutomaticCount > 0 };
-        bar.Controls.AddRange(new[] { all, none, own });
+        bar.Controls.Add(all);
+        bar.Controls.Add(none);
+        bar.Controls.Add(own);
         var future = new CheckBox { Text = "Nieuwe xrefs automatisch meenemen", Dock = DockStyle.Bottom,
             AutoSize = true, Padding = new Padding(3, 5, 0, 5) };
         future.Click += (_, _) => _selection.IncludeNew = future.Checked;

@@ -115,7 +115,7 @@ public partial class Commands
         var ids = new List<ObjectId>();
         foreach (var (value, code, color) in new[] { ("1747", "N", 1), ("32", "P", 1), ("3306", "N", 3) })
         {
-            using var reference = new BlockReference(new Point3d(80 + ids.Count * 5, 0, 0), block.ObjectId) { LayerId = layer };
+            using var reference = new BlockReference(new Point3d(80 + ids.Count * 5d, 0, 0), block.ObjectId) { LayerId = layer };
             ReviewAppend(ReviewModel(db, tr), tr, reference);
             ids.Add(reference.ObjectId);
             foreach (var (definition, text) in new[] { (number, value), (section, code) })

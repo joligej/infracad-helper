@@ -25,13 +25,18 @@ public static class LegendComposition
             .ToLookup(c => c.PreviousRowId);
         if (!definition.CompositionLocked)
         {
-            foreach (var row in definition.Rows)
+            var linked = definition.Rows.Where(r => choices.Contains(r.Id)).Select(row =>
             {
-                if (choices[row.Id].LastOrDefault() is not { } link) continue;
-                var replacements = entries.Where(e => link.MatchesSource(e, row.Status)).Take(2).ToArray();
-                if (replacements.Length != 1) continue;
-                replacements[0].ApprovedRowId = row.Id;
-                replacements[0].CustomStatusName = row.CustomStatusName;
+                var link = choices[row.Id].Last();
+                var sources = entries.Where(e => link.MatchesSource(e, row.Status)).Take(2).ToArray();
+                return (Row: row, Sources: sources);
+            });
+            var unique = linked.Where(p => p.Sources.Length == 1).GroupBy(p => p.Sources[0]);
+            foreach (var group in unique.Where(g => g.Count() == 1))
+            {
+                var row = group.Single().Row;
+                group.Key.ApprovedRowId = row.Id;
+                group.Key.CustomStatusName = row.CustomStatusName;
             }
             return new(entries, Array.Empty<LegendEntry>(), Array.Empty<LegendChange>());
         }

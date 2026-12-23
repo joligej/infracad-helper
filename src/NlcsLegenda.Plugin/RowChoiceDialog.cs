@@ -75,7 +75,9 @@ internal sealed class SourceMatchDialog : LegendDialog
         var search = new TextBox { Width = 260, PlaceholderText = "Zoek op laag, symbool of omschrijving" };
         var related = new CheckBox { Text = "Alleen eerdere bronobjecten", AutoSize = true };
         var count = new Label { AutoSize = true, Padding = new Padding(0, 5, 0, 0) };
-        top.Controls.AddRange(new Control[] { search, related, count });
+        top.Controls.Add(search);
+        top.Controls.Add(related);
+        top.Controls.Add(count);
         foreach (var name in new[] { "Omschrijving", "Status", "Soort", "Weergave", "Bronlaag" })
             _list.Columns.Add(new DataGridViewTextBoxColumn
             {
@@ -97,7 +99,9 @@ internal sealed class SourceMatchDialog : LegendDialog
         var oldSample = new Button { Text = "Vorig voorbeeld", AutoSize = true, Enabled = preview is not null && _keep.Enabled };
         var candidate = new Button { Text = "Bron bekijken", AutoSize = true };
         oldSample.Click += (_, _) => Show(previous); candidate.Click += (_, _) => Show(Selected);
-        previews.Controls.AddRange(new Control[] { oldSample, candidate, _keep });
+        previews.Controls.Add(oldSample);
+        previews.Controls.Add(candidate);
+        previews.Controls.Add(_keep);
         var rows = new List<(LegendEntry Entry, bool Related, string[] Values)>();
         void SelectRow()
         {
@@ -109,9 +113,10 @@ internal sealed class SourceMatchDialog : LegendDialog
             var selected = Selected;
             _list.Rows.Clear();
             int index = -1;
-            foreach (var row in rows)
+            string query = search.Text;
+            foreach (var row in rows.Where(r => (!related.Checked || r.Related)
+                && LayerSearch.Matches(string.Join(" ", r.Values), query)))
             {
-                if (related.Checked && !row.Related || !LayerSearch.Matches(string.Join(" ", row.Values), search.Text)) continue;
                 int i = _list.Rows.Add(row.Values);
                 _list.Rows[i].Tag = row.Entry;
                 if (row.Entry == selected) index = i;

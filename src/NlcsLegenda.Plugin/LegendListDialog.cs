@@ -4,6 +4,14 @@ namespace NlcsLegenda.Plugin;
 
 internal sealed class LegendListDialog : LegendDialog
 {
+    private readonly ContextMenuStrip? _menu;
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _menu?.Dispose();
+        base.Dispose(disposing);
+    }
+
     private readonly DataGridView _list = new()
     {
         Dock = DockStyle.Fill, ReadOnly = true, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
@@ -59,23 +67,23 @@ internal sealed class LegendListDialog : LegendDialog
                 single.Add(button);
             }
             var more = buttons.AddExtra("Meer ▾");
-            var menu = Own(new ContextMenuStrip());
+            _menu = new ContextMenuStrip();
             var selected = new List<ToolStripItem>();
-            void Add(string label, string command) => selected.Add(menu.Items.Add(label, null, (_, _) => Choose(command)));
+            void Add(string label, string command) => selected.Add(_menu.Items.Add(label, null, (_, _) => Choose(command)));
             Add("Naam wijzigen", "Naam");
             Add("Dupliceren", "Dupliceren");
             if (legends.Count > 1) Add("Instellingen overnemen", "Overnemen");
             Add("Als globale standaard gebruiken", "Standaardmaken");
-            menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(new ToolStripSeparator());
             Add("Resetten", "Resetten");
             Add("Verwijderen", "Verwijderen");
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Alle legenda’s bijwerken", null, (_, _) => Choose("Alles"));
-            menu.Items.Add("Lege registraties opschonen", null, (_, _) => Choose("Opschonen"));
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add("Alle legenda’s bijwerken", null, (_, _) => Choose("Alles"));
+            _menu.Items.Add("Lege registraties opschonen", null, (_, _) => Choose("Opschonen"));
             more.Click += (_, _) =>
             {
                 foreach (var item in selected) item.Enabled = Selected is not null;
-                menu.Show(more, new Point(0, more.Height));
+                _menu.Show(more, new Point(0, more.Height));
             };
         }
 
