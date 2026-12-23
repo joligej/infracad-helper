@@ -4,9 +4,9 @@
 [![Release](https://img.shields.io/github/v/release/joligej/infracad-helper?label=release)](https://github.com/joligej/infracad-helper/releases/latest)
 [![Licentie](https://img.shields.io/badge/licentie-MIT-blue.svg)](LICENSE)
 
-Maak in AutoCAD of Civil 3D een legenda van lijnen, arceringen en symbolen.
-Je kiest zelf welke regels op het blad komen. Verandert het ontwerp, dan kun
-je de voorbeelden bijwerken en je eigen teksten en volgorde behouden.
+Maak in AutoCAD of Civil 3D een legenda van de lijnen, arceringen en symbolen
+in je ontwerp. Je kiest zelf welke regels op het blad komen. Bij het bijwerken
+blijven je eigen omschrijvingen en volgorde behouden.
 
 **[Download de MSI](https://github.com/joligej/infracad-helper/releases/latest)**
 · [Installatie](docs/installatie.md) · [Handleiding](docs/handleiding.md)
@@ -35,7 +35,7 @@ gaat uit van modelruimte in meters.
 | --- | --- |
 | De ontwerptekening zelf | Kies bij **Genereren** de hele tekening of wijs met **Uitkiezen** enkele objecten aan. Na wijzigingen kies je [Bijwerken](docs/handleiding.md#een-gewijzigde-tekening-verwerken). |
 | Een kaderbestand met xrefs | Kies de [xrefs en kaartvensters](docs/handleiding.md#werken-in-een-kaderbestand-met-xrefs) die op het blad meetellen. Zo kun je ook de kleuren van de kaart volgen. |
-| Een apart bestand voor alle legenda’s | Kies **Genereren → Bestanden** en selecteer [losse DWG’s](docs/handleiding.md#losse-dwgs-als-bron). Met **Gewijzigde DWG’s** werk je alleen de betreffende legenda’s bij. |
+| Een apart bestand voor alle legenda’s | Kies **Genereren → Bestanden** en selecteer [losse DWG’s](docs/handleiding.md#losse-dwgs-als-bron). Met **Gewijzigde DWG’s** werk je alleen de legenda’s bij waarvan de bron is veranderd. |
 
 Voor meerdere bladen kun je vanuit je werkbestand één [publicatie](docs/handleiding.md#publiceren-als-dwg)
 maken. Koppel die DWG als xref aan de kaderbestanden. Publiceer na een
@@ -46,6 +46,7 @@ opschonen van 34,86 naar 3,80 MB. De publicatie was 0,81 MB.
 
 ## Veelgebruikte handelingen
 
+- [Meerdere legenda’s in één tekening beheren](docs/handleiding.md#legendas-beheren)
 - [Alleen goedgekeurde regels op het blad houden](docs/handleiding.md#goedgekeurde-samenstelling-vastzetten)
 - [Eigen regels en voorbeelden overnemen](docs/handleiding.md#een-getekende-regel-overnemen)
 - [Leidingen en symbolen samenvoegen](docs/handleiding.md#regels-samenvoegen)
@@ -63,9 +64,9 @@ downloads gebruiken GitHub. Je tekeningen en projectgegevens blijven op je
 computer. Er is geen account nodig. Bedrijfseigen bibliotheken en het lettertype
 `NLCS-ISO.ttf` regel je via je organisatie.
 
-We bouwen de plug-in voor drie jaargangen. De gebruikstests draaien in 2025
-en 2027. Voor 2026 controleren we de bouw. NLCS Legenda is een onafhankelijk
-project en wordt niet uitgegeven door Autodesk of InfraCAD.
+We testen de bediening in de versies van 2025 en 2027. Voor 2026 controleren
+we alleen of de plug-in compileert. NLCS Legenda is een onafhankelijk project
+en wordt niet uitgegeven door Autodesk of InfraCAD.
 
 [Wijzigingen](CHANGELOG.md) · [Bijdragen en testen](CONTRIBUTING.md)
 · [Bug melden](https://github.com/joligej/infracad-helper/issues/new?template=bug_report.yml)

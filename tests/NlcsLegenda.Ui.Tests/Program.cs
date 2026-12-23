@@ -39,6 +39,8 @@ internal static partial class Program
             DiagnosticRun.Execute(CheckXrefControls, Errors.Add);
             DiagnosticRun.Execute(CheckXrefFilter, Errors.Add);
             DiagnosticRun.Execute(CheckSettingsSearch, Errors.Add);
+            DiagnosticRun.Execute(CheckProposalFilters, Errors.Add);
+            DiagnosticRun.Execute(CheckSourceChoices, Errors.Add);
             DiagnosticRun.Execute(() => CheckOverview(), Errors.Add, "CheckOverview");
             DiagnosticRun.Execute(() => CheckOverviewLoading(), Errors.Add, "CheckOverviewLoading");
             DiagnosticRun.Execute(CheckOverviewFatalError, Errors.Add);
@@ -75,6 +77,8 @@ internal static partial class Program
                     new SourceViewOption("A1", "0061 - details", 1, 200, 200, 300, 360, 480, "Vergrendeld"),
                     new SourceViewOption("A2", "0061 - details", 2, 5000, 760, 130, 120, 85, "Niet vergrendeld"),
                     new SourceViewOption("B1", "0064 - rioolkruisingen", 1, 100, 300, 280, 550, 410, "Uitgeschakeld", false) }, new[] { "A1" }),
+                () => new LegendListDialog(ExampleLegends(), SourceName),
+                () => new LegendListDialog(ExampleLegends(), SourceName, "bijwerken"),
                 () => new CompositionDialog(new LegendDefinition { Name = "Kader 0061", CompositionLocked = true }, new[] { Entry("Nieuwe leiding") }),
                 () => new LinkedExampleDialog(new LegendDefinition { Name = "Profielen" }, new[] { new CivilExampleComponent("Line", "Profielvenster IT-LP-01 · Bestaand maaiveld", "AB") }, "Riool-xref · profielstijl"),
                 () => new SheetComparisonDialog(new[] { new SheetDifference("GWA", "f", "GWA-riool", "0060: rood, streep\n0061: groen, continu", false) }),
@@ -172,6 +176,9 @@ internal static partial class Program
         var expected = OfflineHelp.Commands.Except(new[] { "NLCSLEGENDAWAAROM", "NLCSLEGENDATOEVOEGEN" });
         Check(expected.ToHashSet().SetEquals(commands), "alle lintknoppen hebben hulp en geen knoppen ontbreken");
         Check(RibbonGroup.All.All(g => g.Actions.Length is 3 or 6), "drie zichtbare knoppen, hoogstens één extra rijgroep");
+        var sources = RibbonGroup.All.Single(g => g.Title == "Bronnen");
+        Check(sources.Actions.Take(RibbonGroup.VisibleRows).Select(a => a.Text)
+            .SequenceEqual(new[] { "Bronbestanden", "Xrefs", "Kaartvensters" }), "alle bronkeuzes direct op het lint");
         foreach (string command in commands)
         foreach (int size in new[] { 16, 32 })
         {
@@ -372,12 +379,14 @@ internal static partial class Program
         Check(tabs.SelectedIndex == 1, "Navigatie kiest bronnen");
         Check(Descendants(form).OfType<CheckBox>().Count(c => c.Text == "Titel tonen") == 1, "Titelinstelling heeft een vaste plek");
         var checkbox = Descendants(form).OfType<CheckBox>().Single(c => c.Text.StartsWith("Xrefs meenemen"));
-        Check(checkbox.CheckState == CheckState.Indeterminate, "Gemengde xref-keuze zichtbaar");
+        Check(checkbox.CheckState == CheckState.Indeterminate && checkbox.Text.Contains("1 van 2"), "Gemengde xref-keuze zichtbaar");
         void Click() => typeof(CheckBox).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(checkbox, new object[] { EventArgs.Empty });
         Click();
         Check(settings.IsXrefIncluded("KLIC") && settings.IsXrefIncluded("WEGEN"), "Algemeen aan overschrijft oude uitzondering");
+        Check(checkbox.Text.Contains("2 van 2"), "Xrefteller volgt de keuze");
         Click();
         Check(!settings.IsXrefIncluded("KLIC") && !settings.IsXrefIncluded("WEGEN"), "Algemeen uit overschrijft oude uitzondering");
+        Check(checkbox.Text.Contains("0 van 2"), "Geen xrefs geselecteerd");
         Check(Descendants(form).OfType<Button>().Count(b => b.Text.StartsWith("Opmerkingen")) == 1, "Opmerkingen heeft een vaste plek");
         Check(tabs.TabPages.Cast<TabPage>().Single(p => p.Text == "Schaalbalk").Controls.Cast<Control>().SelectMany(Descendants).OfType<NumericUpDown>().Count() == 3,
             "Schaalbalk bevat alleen eigen maatvelden");
@@ -393,10 +402,13 @@ internal static partial class Program
         OpenOffscreen(form);
         var list = Descendants(form).OfType<CheckedListBox>().Single();
         var search = Descendants(form).OfType<TextBox>().Single();
+        var future = Descendants(form).OfType<CheckBox>().Single(c => c.Text == "Nieuwe xrefs automatisch meenemen");
+        Check(future.Checked, "De algemene keuze geldt ook voor nieuwe xrefs");
         search.Text = "*it*wegen";
         Check(list.Items.Count == 2 && list.CheckedItems.Count == 1, "xref-filter ondersteunt delen van de naam");
         Descendants(form).OfType<Button>().Single(b => b.Text == "Resultaten uit").PerformClick();
         search.Text = "riool";
+        Check(!future.Checked, "Een beperkte selectie neemt nieuwe xrefs niet vanzelf mee");
         Check(list.Items.Count == 1 && list.GetItemChecked(0), "verborgen xref blijft aangevinkt");
         list.SetItemChecked(0, false);
         search.Text = "bestaat nergens";
@@ -406,6 +418,19 @@ internal static partial class Program
         Check(list.CheckedItems.Count == 0 && form.Result["ontbreekt"], "filter bewaart vinkjes en ontbrekende xrefs");
         Check(settings.IsXrefIncluded("SIT-NW-WEGEN"), "zoeken en aanvinken laat de broninstellingen intact");
         form.Close();
+
+        var old = new LegendSettings { IncludeXrefLayers = true };
+        old.XrefInclusion["A"] = true;
+        old.XrefInclusion["B"] = false;
+        using var existing = new XrefInclusionDialog(new[] { "A", "B", "C" }, old);
+        OpenOffscreen(existing);
+        Check(Descendants(existing).OfType<Label>().Any(l => l.Text.Contains("2 van 3 aan, waarvan 1 automatisch")),
+            "Het verschil tussen een eigen en automatische keuze is zichtbaar");
+        Descendants(existing).OfType<Button>().Single(b => b.Text == "Alleen eigen keuzes").PerformClick();
+        existing.ApplyTo(old);
+        Check(old.IsXrefIncluded("A") && !old.IsXrefIncluded("B") && !old.IsXrefIncluded("C") && !old.IsXrefIncluded("D"),
+            "Alleen eigen keuzes bewaart de eerdere selectie en sluit ook toekomstige xrefs uit");
+        existing.Close();
     }
 
     private static void CheckSettingsSearch()
@@ -427,13 +452,26 @@ internal static partial class Program
         Check(tabs.Visible && tabs.SelectedTab?.Text == "Schaalbalk", "zoeken na een leeg resultaat");
         search.Clear();
         Check(menu.Items.Count == 8 && tabs.SelectedTab?.Text == "Schaalbalk", "wissen toont alle onderdelen met behoud van de keuze");
+        search.Text = "symbolen attribuut";
+        Check(menu.Items.Count == 1 && tabs.SelectedTab?.Text == "Samenvoegen", "zoeken combineert groep en instelling");
+        dialog.ClientSize = new Size(640, 430);
+        search.Text = "viewport marge";
+        Application.DoEvents();
+        var page = tabs.SelectedTab!;
+        var margin = Descendants(page).OfType<NumericUpDown>().Single(n => n.AccessibleName == "Marge (mm)");
+        var area = page.RectangleToScreen(page.ClientRectangle);
+        Check(area.Contains(margin.RectangleToScreen(margin.ClientRectangle)), "zoeken toont ook het invoerveld onder het label");
+        var navigation = Descendants(dialog).OfType<SettingsNavigation>().Single();
+        Check(navigation.ClearSearch() && !navigation.ClearSearch() && menu.Items.Count == 8,
+            "Esc wist alleen een actief filter");
         Check(settings.ToJson() == before, "zoeken laat de instellingen intact");
         dialog.Close();
     }
 
     private static void CheckSettings(float scale, string? output)
     {
-        using (var opening = new SettingsDialog(new LegendSettings(), "Legenda: voorbeeld", new[] { new EntryCheckItem("key", "Data", "DATA") }))
+        using (var opening = new SettingsDialog(new LegendSettings(), "Legenda: voorbeeld", new[] { new EntryCheckItem("key", "Data", "DATA") },
+            xrefNames: new[] { "Groen", "Wegen" }, sourcePicker: (_, _) => { }))
         {
             opening.AutoScaleMode = AutoScaleMode.None;
             opening.ClientSize = new Size(850, 620);
@@ -450,6 +488,7 @@ internal static partial class Program
                     var field = row.Controls.Cast<Control>().Single(c => c is not Label);
                     Check(field.Visible && field.Width >= 30 && row.ClientRectangle.Contains(field.Bounds),
                         $"{scale} / {tab.Text} / {row.Controls.OfType<Label>().Single().Text}: veld past bij openen");
+                    Check(!string.IsNullOrWhiteSpace(field.AccessibleName), "Invoerveld heeft een herkenbare naam");
                 }
             }
             opening.ClientSize = new Size(680, 460);
@@ -468,6 +507,12 @@ internal static partial class Program
                 tab.AutoScrollPosition = Point.Empty;
                 CheckButtons(opening);
                 tab.AutoScrollPosition = Point.Empty;
+                foreach (var check in Descendants(tab).OfType<CheckBox>().Where(c => c.Parent is SettingsStack))
+                {
+                    int height = TextRenderer.MeasureText(check.Text, check.Font, new Size(Math.Max(1, check.Width - check.LogicalToDeviceUnits(21)), int.MaxValue),
+                        TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height;
+                    Check(check.Height >= height, $"{scale} / {tab.Text}: volledige tekst naast vinkje {check.Text}");
+                }
                 if (output is not null)
                 {
                     Directory.CreateDirectory(output);
@@ -479,7 +524,8 @@ internal static partial class Program
             opening.Close();
         }
         var settings = new LegendSettings();
-        using var form = new SettingsDialog(settings, "Legenda: voorbeeld", new[] { new EntryCheckItem("key", "Data", "DATA") });
+        using var form = new SettingsDialog(settings, "Legenda: voorbeeld", new[] { new EntryCheckItem("key", "Data", "DATA") },
+            xrefNames: new[] { "Groen", "Wegen" }, sourcePicker: (_, _) => { });
         OpenOffscreen(form);
         form.AutoScaleMode = AutoScaleMode.None;
         form.Scale(new SizeF(scale, scale));
@@ -518,6 +564,8 @@ internal static partial class Program
             CheckButtons(form);
             if (output is not null)
             {
+                page.AutoScrollPosition = Point.Empty;
+                Application.DoEvents();
                 Directory.CreateDirectory(output);
                 using var bitmap = new Bitmap(form.Width, form.Height);
                 form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));

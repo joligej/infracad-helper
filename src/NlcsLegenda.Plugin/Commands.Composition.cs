@@ -50,15 +50,10 @@ public partial class Commands
         using var tr = db.TransactionManager.StartTransaction();
         var registry = LegendStore.Load(db, tr);
         var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
-        ObjectId[]? selection = null;
-        if (legendId is not null)
-        {
-            var definition = registry.FindById(legendId)
-                ?? throw new InvalidOperationException("Legenda niet meer gevonden.");
-            selection = LegendManagement.SourceSelection(db, definition, probe, excluded, out _);
-        }
+        var definition = legendId is null ? null : registry.FindById(legendId)
+            ?? throw new InvalidOperationException("Legenda niet meer gevonden.");
         var catalog = legendId is null ? LoadGlobalCatalog() : DescriptionCatalog.Default();
-        var analysis = DrawingAnalyzer.Analyze(db, tr, probe, selection, catalog, excluded);
+        var analysis = DrawingAnalyzer.AnalyzeLegend(db, tr, definition, probe, excluded, catalog);
         LegendContinuity.Reconcile(settings, analysis.Entries, final: false);
         settings.RememberEntries(analysis.Entries);
         foreach (var entry in analysis.Entries.Where(e => settings.RowChoices.Where(c => c.Matches(e) && c.Excluded.HasValue)

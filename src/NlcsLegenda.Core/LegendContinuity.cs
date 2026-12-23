@@ -86,13 +86,27 @@ public static class LegendContinuity
         }
     }
 
+    public static bool MatchesSource(this RowChoice choice, LegendEntry entry, NlcsStatus status) =>
+        !entry.Retained && !entry.IsManual && !entry.IsBlank && entry.Status == status
+        && choice.Excluded != true && Related(entry.Sources, choice.Sources);
+
     public static void LinkRow(LegendSettings settings, LegendEntry previous, LegendEntry source, bool keepExample)
     {
+        if (source.IsManual || source.Retained || source.IsBlank || source.Sources.Count == 0 || source.Status != previous.Status)
+            throw new InvalidOperationException("Kies een bronobject met dezelfde status als de legendaregel.");
+        string id = previous.Retained ? previous.Element["BEWAARD_".Length..] : previous.ApprovedRowId;
+        if (source.ApprovedRowId.Length > 0 && source.ApprovedRowId != id
+            || settings.RowChoices.Any(c => c.PreviousRowId.Length > 0 && c.PreviousRowId != id && c.MatchesSource(source, previous.Status)))
+            throw new InvalidOperationException("Deze bron is al aan een andere regel gekoppeld.");
+        if (id.Length > 0)
+            foreach (var old in settings.RowChoices.Where(c => c.PreviousRowId == id)) old.PreviousRowId = "";
         if (!previous.IsManual && !previous.Retained) SetChoice(settings, previous, ChoiceScope.Variant, excluded: true);
+        bool captured = previous.SampleBlock.Length == 0 && previous.CapturedSampleBlock.Length > 0;
+        var sample = captured ? previous.CapturedSampleBlock : previous.SampleBlock;
         var choice = SetChoice(settings, source, ChoiceScope.Variant, description: previous.Description, excluded: false,
-            example: keepExample ? previous.SampleBlock : null, automaticExample: !keepExample);
-        choice.PreviousRowId = previous.Retained ? previous.Element["BEWAARD_".Length..] : previous.ApprovedRowId;
-        choice.ExampleScale = previous.SampleScale;
+            example: keepExample ? sample : null, automaticExample: !keepExample);
+        choice.PreviousRowId = id;
+        choice.ExampleScale = captured ? previous.CapturedSampleScale : previous.SampleScale;
         int index = settings.ManualEntryOrder.IndexOf(LegendOrder.Key(previous));
         if (index >= 0) settings.ManualEntryOrder[index] = LegendOrder.Key(source);
     }
@@ -104,7 +118,7 @@ public static class LegendContinuity
         {
             ChoiceScope.Layer => source.LayerKey,
             ChoiceScope.ObjectKind => source.Category,
-            _ => $"{source.Id}|{source.Type}|{source.Status}"
+            _ => $"{source.IdentityKeys.First()}|{source.Type}|{source.Status}"
         };
         var keys = entry.Sources.Select(Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string savedId = entry.Retained ? entry.Element["BEWAARD_".Length..] : "";

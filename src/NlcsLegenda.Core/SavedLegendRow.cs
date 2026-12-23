@@ -30,7 +30,7 @@ public sealed class SavedLegendRow
         SampleBlock = SampleBlock, SampleScale = Scale, Sources = Sources, Retained = true,
         ComparisonKey = ComparisonKey, ApprovedRowId = Id, ExampleMode = ExampleMode, SourceAppearance = SourceAppearance,
         SourceDisplay = SourceDisplay, ExampleDisplay = ExampleDisplay,
-        SourceEntryKeys = ExclusionKeys, SourceNotice = "Bron ontbreekt of staat uit; vorig voorbeeld bewaard.",
+        SourceEntryKeys = ExclusionKeys, SourceNotice = "Geen actuele bron gevonden. Het vorige voorbeeld blijft staan.",
         LayersByType = new() { [NlcsDrawType.Symbool] = "0" }, SymbolBlockName = SampleBlock,
         RenderIdentity = Appearance, AppearanceLabel = "bewaard voorbeeld"
     };
@@ -49,8 +49,22 @@ public static class LegendUpdatePlan
             var matches = index.For(old).ToArray();
             if (matches.Length == 0) changes.Add(new("Verdwenen", old.Description, "Bron ontbreekt, is uitgeschakeld of bewust uitgesloten."));
             else if (matches.Length > 1) changes.Add(new("Gesplitst", old.Description, string.Join("; ", matches.Select(Describe))));
-            else if (matches[0].Retained) changes.Add(new("Bewaard", old.Description, matches[0].SourceNotice));
-            else if (Appearance(matches[0]) != old.Appearance) changes.Add(new("Voorbeeld gewijzigd", matches[0].DisplayDescription, Describe(matches[0])));
+            else if (matches[0].Retained)
+            {
+                if (matches[0].SourceNotice.Length > 0 && (matches[0].MissingSource || matches[0].ExcludedBySource))
+                    changes.Add(new("Bewaard", old.Description, matches[0].SourceNotice));
+            }
+            else if (old.SampleBlock.Length == 0 || matches[0].SampleBlock != old.SampleBlock)
+            {
+                var entry = matches[0];
+                if (Appearance(entry) != old.Appearance)
+                {
+                    string difference = old.SourceDisplay.Count > 0 && entry.SourceDisplay.Count > 0
+                        ? ExampleDisplay.Difference(old.SourceDisplay, entry.SourceDisplay) : "";
+                    changes.Add(new("Voorbeeld gewijzigd", entry.DisplayDescription,
+                        difference.Length == 0 ? Describe(entry) : $"{difference} · {Describe(entry)}"));
+                }
+            }
         }
         foreach (var entry in after)
         {

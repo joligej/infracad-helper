@@ -125,7 +125,15 @@ jobs:
             Set-Content -Path SHA256SUMS.txt -Encoding ascii
           Pop-Location
 
-          $install = "## Installeren`n`nSnelst: download NlcsLegenda-$version.msi en voer die uit. De installer zet de plugin per gebruiker neer (geen beheerder nodig) en werkt voor 2025, 2026 en 2027.`n`nLiever handmatig? Kies de zip voor jouw versie en pak de map NlcsLegenda.bundle uit in %APPDATA%\Autodesk\ApplicationPlugins\.`n`nHerstart daarna Civil 3D of AutoCAD.`n`nDe DLL’s, updater en installer zijn ondertekend met het bestaande codeondertekeningscertificaat van joligej. Die handtekening laat zien dat het bestand na ondertekening niet is gewijzigd; hij zegt niets over een door een externe autoriteit geverifieerde identiteit. Wil je die uitgever vertrouwen, dan importeer je joligej-codesign.cer zelf; let op dat een certificaat in Vertrouwde basiscertificeringsinstanties voor je hele gebruikersprofiel geldt. AutoCAD moet deze uitgever eenmalig vertrouwen om latere updates met hetzelfde certificaat zonder laadvragen te openen. Zie de installatie-uitleg voor de persoonlijke certificaatopslag. De installer en updater wijzigen SECURELOAD, vertrouwde mappen en certificaatopslag niet.`n`nControleer een download met SHA256SUMS.txt."
+          $install = @"
+          ## Installeren
+
+          Sluit AutoCAD en Civil 3D. Download **NlcsLegenda-$version.msi**, voer het bestand uit en start je tekenprogramma opnieuw. Hetzelfde installatiebestand werkt voor 2025, 2026 en 2027.
+
+          De bestanden zijn ondertekend met het zelfondertekende certificaat van joligej. De installatie verandert je beveiligingsinstellingen en vertrouwde uitgevers niet.
+
+          In de [installatiehandleiding](https://github.com/joligej/infracad-helper/blob/${{ github.ref_name }}/docs/installatie.md) lees je hoe je de handtekening controleert en hoe je de plug-in handmatig installeert met een zipbestand.
+          "@
           Set-Content -Path release-notes.md -Value ($body + "`n`n" + $install) -Encoding UTF8
           gh release create ${{ github.ref_name }} `
             "artifacts/NlcsLegenda-2025-${{ github.ref_name }}.zip" `

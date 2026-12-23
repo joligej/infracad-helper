@@ -29,7 +29,7 @@ public partial class Commands
     {
         using var dialog = new XrefInclusionDialog(xrefs, settings);
         if (AcWindows.ShowModalDialog(dialog) != WinForms.DialogResult.OK) return false;
-        settings.XrefInclusion = dialog.Result;
+        dialog.ApplyTo(settings);
         return true;
     }
 

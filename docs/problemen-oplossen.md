@@ -10,7 +10,8 @@ voor de huidige legenda en **Globale standaard** voor nieuwe legenda’s.
 | Ik mis een knop of instelling | [Lint of commando](#lint-of-commando-ontbreekt) · [Instellingen zoeken](handleiding.md#instellingen) |
 | De inhoud klopt niet | [Lege legenda](#er-zijn-geen-regels-maar-ik-wil-wel-instellingen-aanpassen) · [Ontbrekende regels](#een-regel-ontbreekt-of-hoort-er-niet-bij) · [Te veel regels](#er-staan-te-veel-regels-in-de-legenda) |
 | De legenda wijkt af van de kaart | [Kleur en lijnpatroon](#de-kleur-of-het-lijnpatroon-wijkt-af-van-de-kaart) · [Opmaak](#de-opmaak-lijkt-anders-dan-de-voorbeelden) · [Ruimte op het blad](#de-legenda-past-niet-in-het-bestaande-venster) |
-| Een bron of publicatie is onvolledig | [Publicatie](#de-publicatie-mist-een-aanvulling) · [KLIC](#klic-gegevens-ontbreken) · [Broncontrole](handleiding.md#broncontrole) |
+| Een bron of publicatie is onvolledig | [Bronkeuze nodig](handleiding.md#ontbrekende-bronnen-of-onduidelijke-koppelingen) · [Publicatie](#de-publicatie-mist-een-aanvulling) · [KLIC](#klic-gegevens-ontbreken) · [Broncontrole](handleiding.md#broncontrole) |
+| Een legenda wordt overgeslagen of het bestand blijft groot | [Gewijzigde DWG’s](#gewijzigde-dwgs-slaat-mijn-legenda-over) · [Opschonen](#het-werkbestand-blijft-groot-na-opschonen) |
 
 ## De publicatie mist een aanvulling
 
@@ -19,37 +20,40 @@ Losse objecten gaan niet mee. Neem een losse regel met tekst en voorbeeld
 eerst op via **Regel overnemen**. Controleer ook of de laag aanstaat, ontdooid
 is en mag worden geplot.
 
-Ontbreekt de hele legenda? Zie je die op het blad door een viewport, kies
-dan bij **Publiceren** voor **Model**. Kies **Layout** als de legenda in
-papierruimte op het huidige blad staat.
+Ontbreekt de hele legenda? Controleer waar de legenda staat. Kies bij
+**Publiceren** voor **Model** als je de legenda door een viewport ziet.
+Kies **Layout** als de legenda in papierruimte op het huidige blad staat.
 
 ## Gewijzigde DWG’s slaat mijn legenda over
 
-**Gewijzigde DWG’s** controleert legenda's die losse DWG's gebruiken. Sla de
-brontekening op en controleer via **Bronbestanden** het pad op de opdrachtregel.
-Is het bestand verplaatst, kies dan **Vervangen**. Selecteer ook de andere
-bestanden die bij deze legenda horen.
+**Gewijzigde DWG’s** controleert alleen legenda’s met [losse DWG’s](handleiding.md#losse-dwgs-als-bron)
+als bron. Sla de brontekening op. Kies **Bronbestanden** en controleer het
+pad op de opdrachtregel. Is het bestand verplaatst? Kies **Vervangen** en
+selecteer ook de andere bestanden die bij deze legenda horen.
 
 Gebruik je de tekening als xref in het werkbestand? Herlaad de xref en kies
-**Bijwerken**. Wil je alle legenda's opnieuw opbouwen, kies dan **Legenda's → Alles**.
+**Bijwerken**. Via **Legenda’s → Meer → Alle legenda’s bijwerken** werk je
+alle legenda’s in de tekening bij.
 
 ## Het werkbestand blijft groot na opschonen
 
-De getoonde grootte betreft alleen de gegevens van de plug-in. Kies
-**Opslag → Opschonen** en sla de tekening met `SAVEAS` onder een nieuwe naam op.
-Vergelijk beide DWG's in de Verkenner.
+Bij **Opslag** zie je hoeveel ruimte de gegevens van de plug-in innemen.
+Wil je weten hoeveel kleiner de hele DWG is geworden? Kies **Opslag → Opschonen**
+en sla de tekening met `SAVEAS` onder een nieuwe naam op. Vergelijk beide
+bestanden in de Verkenner.
+
 Voor de kaderbestanden is [een publicatie](handleiding.md#publiceren-als-dwg)
 vaak voldoende. Bewaar ook het bewerkbare bestand.
 
 ## Er zijn geen regels, maar ik wil wel instellingen aanpassen
 
-Plaats de lege legenda met **Genereren**. Dat kan ook als er geen brongegevens
-zijn gevonden. Kies daarna xrefs via **Lokale instellingen → Bronnen en inhoud**
-en klik op **Toepassen**.
+Kies **Genereren → Plaatsen**. Dat kan ook als er geen bronobjecten zijn
+gevonden. Kies daarna **Lokale instellingen → Bronnen en inhoud → Xrefs…**,
+vink de gewenste xrefs aan en klik op **Toepassen** in de instellingen.
 
-Heb je bij Genereren bewust **Blanco** gekozen, dan staat de samenstelling vast.
-Keur bronregels goed via **Samenstelling vastzetten** of zet het vastzetten uit
-als je de legenda automatisch wilt laten vullen.
+Heb je bij **Genereren** voor **Blanco** gekozen? Dan staat de samenstelling
+vast. Keur bronregels goed via **Samenstelling vastzetten** of haal daar het
+vinkje weg en kies **Vrijgeven** om de legenda automatisch te laten vullen.
 
 ## Een regel ontbreekt of hoort er niet bij
 
@@ -62,17 +66,29 @@ Kun je het object niet aanwijzen? Open **Bronnen → Broncontrole**. Zoek
 op de laagnaam of het type object. Bij losse DWG’s kun je de gekoppelde
 bronnen controleren via **Bronbestanden**.
 
-Met **Xrefs meenemen** zet je alles tegelijk aan of uit en vervang je eerdere
-uitzonderingen. Open **Bronnen → Xrefs** voor afzonderlijke koppelingen. Een uitgeschakelde bovenliggende xref sluit ook
-de geneste inhoud uit. Herlaad gewijzigde xrefs voordat je de legenda bijwerkt.
+Krijg je veel meer voorstellen dan verwacht? Kijk in **Bronnen → Xrefs**
+hoeveel xrefs automatisch meetellen. Wis de zoekopdracht en klik op
+**Alleen eigen keuzes** om de automatische vinkjes weg te halen. Dit kan
+als er naast de automatische vinkjes ook eigen keuzes zijn.
 
-**Overzicht → Vernieuwen** leest de gekozen bron opnieuw. Het zoekfilter in dat
-venster bepaalt alleen de lijst en de lijstexport. Het verandert de legenda niet.
-**Samenstellen** bepaalt welke regels werkelijk worden opgenomen.
+Zet je een bovenliggende xref uit, dan telt de geneste inhoud ook niet meer
+mee. Herlaad gewijzigde xrefs voordat je de legenda bijwerkt.
 
-Bij een vaste samenstelling blijven nieuwe onderdelen eerst voorstellen.
-Bekijk die via **Samenstelling vastzetten**. Bij gekozen kaartvensters telt
-alleen de zichtbare inhoud van die kaarten mee.
+Met **Xrefs meenemen** in de lokale instellingen zet je alle xrefs tegelijk
+aan of uit. Daarmee vervang je eerdere uitzonderingen.
+
+Met **Overzicht → Vernieuwen** lees je de gekozen bron opnieuw. Zoeken in
+dit venster filtert alleen de lijst en de lijstexport. In **Samenstellen**
+bepaal je welke regels op het blad komen.
+
+Bij een vaste samenstelling vind je nieuwe onderdelen als voorstel onder
+**Samenstelling vastzetten**. Werk je met kaartvensters, dan telt alleen
+de zichtbare inhoud van die vensters mee.
+
+Staat er **Bronkeuze nodig**? Bij meerdere plaatsingen van dezelfde xref
+controleer je **Legenda’s → Herkomst**. Bij een gesplitste of samengevoegde
+regel kies je **Overzicht → Bron koppelen…**. Lees [hoe je de juiste bron
+kiest](handleiding.md#ontbrekende-bronnen-of-onduidelijke-koppelingen).
 
 ## Er staan te veel regels in de legenda
 
@@ -91,20 +107,22 @@ Zie [Samenvoegen](handleiding.md#regels-samenvoegen) voor voorbeelden.
 
 ## De opmaak lijkt anders dan de voorbeelden
 
-Controleer de eenheid (meters), legendaschaal en eventuele schaalvariant van het
-bronsymbool. Een groot bronsymbool wordt niet automatisch verkleind tot het vakje. Schakel daarvoor
-**Opmaak → Symbolen → Passend maken in het voorbeeldvak** in.
-**Lokale instellingen → Legenda → Templateopmaak herstellen** herstelt de vaste
-templateopmaak. Eigen teksten, bronkeuzes en schaal blijven bewaard.
-Extra hoeveelheden en de totaalregel worden daarbij uitgezet.
+Controleer of je in meters tekent en of de legendaschaal klopt. Past een
+groot symbool niet in het vakje? Schakel dan **Opmaak → Symbolen → Passend
+maken in het voorbeeldvak** in.
+
+Via **Lokale instellingen → Legenda → Templateopmaak herstellen** zet je de
+opmaak terug. Eigen teksten, bronkeuzes en schaal blijven bewaard. Extra
+hoeveelheden en de totaalregel gaan uit.
 
 Een samengesteld voorbeeld vraagt soms om de volledige bibliotheekvariant.
 Kies die via **Overzicht → Voorbeeld…**. Bij meerdere passende varianten maakt
 de plug-in geen willekeurige keuze. Controleer ook of het gebruikte lettertype
 beschikbaar is. Een vervangend lettertype kan de tekstbreedte veranderen.
 
-Rechtstreekse wijzigingen aan de getekende legenda verdwijnen bij bijwerken.
-Gebruik de instellingen, **Elementtekst**, **Samenstellen** en **Overzicht**.
+Rechtstreekse wijzigingen aan de getekende legenda kunnen bij een volgende
+update verdwijnen. Pas de legenda aan via de instellingen, **Elementtekst**,
+**Samenstellen** of **Overzicht**.
 
 ## De legenda past niet in het bestaande venster
 
@@ -113,9 +131,9 @@ venstergrootte, plotschaal en teksthoogte vast. Past de inhoud niet leesbaar,
 dan blijft de vorige legenda staan en volgt een melding.
 
 Controleer lange omschrijvingen, grote symbolen, kolommen en de ruimte voor
-opmerkingen en schaalbalk. Pas de inhoud of beschikbare ruimte aan en werk
-de legenda opnieuw bij. Verander de schaal niet alleen om tekst passend te
-maken zonder ook de papiermaten te controleren.
+opmerkingen en schaalbalk. Pas de inhoud of de beschikbare ruimte aan en werk
+de legenda opnieuw bij. Wijzig je de schaal, controleer dan ook de afmetingen
+op papier.
 
 ## De arcering kan niet worden overgenomen
 
@@ -149,11 +167,11 @@ Een eerder door AUDIT verwijderd patroon kan dan niet uit de bron worden herstel
 
 ## Er staat `? m²`
 
-Een bronarcering heeft geen betrouwbaar meetbaar oppervlak. **Overzicht** toont
-onder **Broncontrole** de laag en het objectnummer (de handle).
-Met **Alleen bronmeldingen** beperk je de lijst tot regels die aandacht vragen.
-Herstel de broncontour en werk de legenda bij. Een totaal met een onbekend deel
-wordt ook als onbekend getoond, zodat een gedeeltelijk totaal niet volledig lijkt.
+Van een arcering kan de plug-in het oppervlak niet betrouwbaar meten.
+In **Overzicht** vind je onder **Broncontrole** de laag en het objectnummer
+(de handle). Met **Alleen bronmeldingen** vind je deze regels sneller.
+Herstel de broncontour en werk de legenda bij. Zolang een deel van het
+oppervlak onbekend is, blijft ook het totaal onbekend.
 
 ## KLIC-gegevens ontbreken
 
@@ -178,34 +196,36 @@ bron vervangen. Zie [KLIC-gegevens](klic-bronnen.md).
 
 Vraagt AutoCAD op de opdrachtregel om een bestandsnaam? Controleer
 [`FILEDIA`](https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-99736BD7-E60E-4F4A-83F7-436B6F9C67A1).
-Met `1` gebruikt AutoCAD buiten scripts weer bestandsvensters. Een script of ander CAD-proces
-kan dit in een gedeeld profiel veranderen. Noteer welke processen en scripts actief
-waren wanneer de waarde omslaat. Alleen de aanwezigheid van de plug-in zegt
-niet welk programma de waarde heeft gewijzigd.
+Met `1` gebruikt AutoCAD buiten scripts weer bestandsvensters. Een script of
+ander CAD-proces kan deze waarde veranderen als het hetzelfde profiel gebruikt.
+Noteer welke processen en scripts actief waren toen de waarde veranderde.
 
-Een `cer.log` met alleen informatieregels over de start van Autodesk CER bevat
-geen crashoorzaak. Bewaar bij een herhaling het tijdstip, de volledige melding en
-het bijbehorende rapport. Meld ook of er een foutvenster was of alleen een map
-werd aangemaakt. Met alleen de mapnaam of dit log is de oorzaak niet vast te stellen.
+Een `cer.log` met alleen meldingen over het starten van Autodesk CER vertelt
+je niet waardoor AutoCAD is afgesloten. Noteer bij een herhaling het tijdstip
+en of je een foutvenster zag of alleen een nieuwe map. Bewaar de volledige
+foutmelding en het bijbehorende rapport als die er zijn.
 
 ## Fout in het lagenvenster
 
-Een GDI+-melding in `LayerManager.MultiTreeView.OnDrawNode` is in Civil 3D 2027
-ook gereproduceerd zonder dat NLCS Legenda was geladen. Deze melding kan dus
-onafhankelijk van de plug-in ontstaan. Dat bewijst niet de oorzaak van iedere
-GDI+-melding of afsluitfout.
+De GDI+-melding in `LayerManager.MultiTreeView.OnDrawNode` trad in Civil 3D
+2027 ook op toen NLCS Legenda niet geladen was. Bij andere meldingen kan de
+oorzaak verschillen. De fout `NullReferenceException` in
+`AecLayerManagerEx.standardFilter_Update` konden we nog niet reproduceren.
 
-De melding `NullReferenceException` in `AecLayerManagerEx.standardFilter_Update`
-is nog niet gereproduceerd. De plug-in registreert deze specifieke Autodesk-melding en
-GDI+-meldingen in `%LOCALAPPDATA%\NlcsLegenda\gdi.log`, met een begrensde
-bestandsgrootte en maximaal acht meldingen per sessie. De oorspronkelijke fout
-wordt niet onderdrukt. Vermeld bij een herhaling het tijdstip en welke handeling
-in het lagenvenster eraan voorafging.
+De plug-in schrijft deze laatste fout en GDI+-meldingen naar
+`%LOCALAPPDATA%\NlcsLegenda\gdi.log`. De bestandsgrootte is begrensd en
+per sessie worden maximaal acht meldingen bewaard. De oorspronkelijke fout
+blijft zichtbaar. Noteer bij een herhaling het tijdstip en wat je vlak ervoor
+in het lagenvenster deed.
 
 ## Een probleem melden
 
 Gebruik het [bugformulier](https://github.com/joligej/infracad-helper/issues/new?template=bug_report.yml).
-Vermeld de versie van de plug-in, de exacte CAD-versie en update, de handeling, het verwachte resultaat en
-zo nodig xrefs, schaal en schermschaal. Een kleine nagemaakte tekening zonder
-projectgegevens is vaak voldoende. De [diagnostische commando’s](diagnostische-commandos.md)
-zijn uitsluitend voor testtekeningen. Ze kunnen zelf objecten en xrefs aanmaken.
+Vermeld de versie van de plug-in en de CAD-versie inclusief de laatste
+geïnstalleerde update. Beschrijf wat je deed, wat er gebeurde en wat je
+verwachtte. Vermeld zo nodig de xrefs, de schaal van de legenda en de
+schermschaal van Windows.
+
+Een kleine nagemaakte tekening zonder projectgegevens is vaak voldoende.
+Gebruik de [diagnostische commando’s](diagnostische-commandos.md) alleen in
+testtekeningen. Ze kunnen zelf objecten en xrefs aanmaken.

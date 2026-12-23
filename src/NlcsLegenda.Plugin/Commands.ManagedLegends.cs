@@ -23,13 +23,12 @@ public partial class Commands
             var registry = LegendStore.Load(doc.Database, tr);
             var definition = registry.FindById(target.LegendId) ?? throw new InvalidOperationException("Legenda ontbreekt.");
             var excluded = LegendManagement.CollectManagedIds(doc.Database, tr, registry);
-            var selected = LegendManagement.SourceSelection(doc.Database, definition, definition.Settings, excluded, out _);
-            var analysis = DrawingAnalyzer.Analyze(doc.Database, tr, definition.Settings, selected, excludedIds: excluded);
+            var analysis = DrawingAnalyzer.AnalyzeLegend(doc.Database, tr, definition, definition.Settings, excluded);
             LegendRowSamples.Seed(doc.Database, tr, definition, analysis);
             analysis = ManagedLegendExamples.Prepare(doc.Database, tr, definition, analysis);
             var check = definition.Clone(); if (!check.CompositionLocked) LegendComposition.Lock(check);
             var proposals = LegendComposition.Apply(check, analysis.Entries, refresh: true).Proposals;
-            using var dialog = new CompositionDialog(definition, proposals, entry => LegendComposition.ApprovalProblem(check, entry, analysis.Entries));
+            using var dialog = new CompositionDialog(definition, proposals, LegendComposition.ApprovalCheck(check, analysis.Entries));
             if (AcWindows.ShowModalDialog(dialog) != System.Windows.Forms.DialogResult.OK) return;
             if (dialog.Locked && !definition.CompositionLocked) LegendComposition.Lock(definition);
             definition.CompositionLocked = dialog.Locked;

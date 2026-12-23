@@ -9,7 +9,7 @@ internal sealed class SettingsNavigation : TableLayoutPanel
     {
         Dock = DockStyle.Fill,
         BorderStyle = BorderStyle.None,
-        IntegralHeight = true,
+        IntegralHeight = false,
         DrawMode = DrawMode.OwnerDrawFixed,
         AccessibleName = "Onderdeel"
     };
@@ -29,7 +29,9 @@ internal sealed class SettingsNavigation : TableLayoutPanel
         RowStyles.Add(new RowStyle(SizeType.AutoSize));
         RowStyles.Add(new RowStyle(SizeType.AutoSize));
         RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Controls.Add(new Label { Text = "Zoek instelling", AutoSize = true }, 0, 0);
+        Controls.Add(new Label { Text = "Zoek instelling", AutoSize = true, Margin = new Padding(3, 5, 3, 2) }, 0, 0);
+        _search.PlaceholderText = "Ctrl+F";
+        _search.Margin = new Padding(3, 3, 3, 10);
         Controls.Add(_search, 0, 1);
         Controls.Add(_topics, 0, 2);
         var body = new Panel { Dock = DockStyle.Fill };
@@ -46,7 +48,7 @@ internal sealed class SettingsNavigation : TableLayoutPanel
         _search.TextChanged += (_, _) => Filter();
         _search.KeyDown += (_, e) =>
         {
-            if (e.KeyCode != Keys.Enter) return;
+            if (e.KeyCode is not (Keys.Enter or Keys.Down)) return;
             e.SuppressKeyPress = true;
             if (_topics.Enabled) _topics.Focus();
         };
@@ -59,9 +61,16 @@ internal sealed class SettingsNavigation : TableLayoutPanel
         _search.SelectAll();
     }
 
+    public bool ClearSearch()
+    {
+        if (_search.TextLength == 0) return false;
+        _search.Clear();
+        return true;
+    }
+
     private int MenuWidth()
     {
-        _topics.ItemHeight = Math.Max(30, Font.Height + 10);
+        _topics.ItemHeight = Math.Max(30, Font.Height + 14);
         int width = _pages.TabPages.Cast<TabPage>().Max(page => TextRenderer.MeasureText(page.Text, Font).Width);
         return width + 24 + _topics.Margin.Horizontal + SystemInformation.VerticalScrollBarWidth;
     }
@@ -104,18 +113,23 @@ internal sealed class SettingsNavigation : TableLayoutPanel
         var page = _pages.TabPages.Cast<TabPage>().Single(p => p.Text == title);
         _pages.SelectedTab = page;
         string query = _search.Text.Trim();
-        if (query.Length > 0 && FindSetting(page, query) is { } field && field != page)
-            page.ScrollControlIntoView(field);
+        if (query.Length > 0 && FindSetting(page, query) is { } field && field != page && field.Visible)
+            page.ScrollControlIntoView(field.Parent is SettingsRow row ? row : field);
         else page.AutoScrollPosition = Point.Empty;
     }
 
-    private static Control? FindSetting(Control control, string query)
+    private static Control? FindSetting(Control control, string query, string section = "")
     {
-        if (control is TabPage or CheckBox or GroupBox or Button or Label &&
-            LayerSearch.Matches(control.AccessibleName ?? control.Text, query))
+        if (control is TabPage or GroupBox)
+        {
+            section = $"{section} {control.Text}";
+            if (LayerSearch.Matches(section, query)) return control;
+        }
+        else if (control is CheckBox or Button or Label &&
+                 LayerSearch.Matches($"{section} {control.AccessibleName ?? control.Text}", query))
             return control;
         foreach (Control child in control.Controls)
-            if (FindSetting(child, query) is { } hit) return hit;
+            if (FindSetting(child, query, section) is { } hit) return hit;
         return null;
     }
 }

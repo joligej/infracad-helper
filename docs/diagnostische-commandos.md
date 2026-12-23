@@ -116,7 +116,7 @@ Testuitvoer staat in `artifacts/` en kan na beoordeling worden verwijderd.
 
 ### Bibliotheekvoorbeelden
 
-- `NLCSLEGENDAEXAMPLEAPPEARANCETEST`: behoud van bronvorm, maat en arceringsachtergrond; expliciete voorbeeldkeuze.
+- `NLCSLEGENDAEXAMPLEAPPEARANCETEST` controleert de vorm, maat, arceringsachtergrond en lijndikte van het voorbeeld, ook bij een eigen keuze of een verouderd voorbeeldblok.
 - `NLCSLEGENDAEXAMPLEREVISIONTEST`: gewijzigde bibliotheek, gelijknamige hostblokken, behoud van andere legenda's en hergebruik zonder bron.
 - `NLCSLEGENDAEXAMPLEREVISIONVERIFY`: vervolg na opslaan en heropenen van de vorige proef.
 

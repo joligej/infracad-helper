@@ -55,6 +55,7 @@ public partial class Commands
             if (count != 2)
                 throw new InvalidOperationException("Eigen hoogteregel ontbreekt.");
             TestGenericManholes(db, tr);
+            TestParcelNumbers(db, tr);
             TestFittedLabelSpacing(db, tr);
             LegendStore.Save(db, tr, registry); tr.Commit();
             PurgePending(db);
@@ -100,6 +101,51 @@ public partial class Commands
         if (texts.Any(t => t.Contains("GW101", StringComparison.Ordinal) || t.Contains("GW102", StringComparison.Ordinal))) throw new InvalidOperationException("Willekeurig putnummer in voorbeeld.");
         settings.GenericManholes = false;
         if (DrawingAnalyzer.Analyze(db, tr, settings, ids).Entries.Count != 2) throw new InvalidOperationException("Afzonderlijke putnummers kunnen niet worden hersteld.");
+        foreach (var id in ids) tr.GetObject(id, OpenMode.ForWrite).Erase();
+    }
+
+    private static void TestParcelNumbers(Database db, Transaction tr)
+    {
+        var layer = ReviewLayer(db, tr, "B-WE-KG-GRENS_KADASTRAAL-S");
+        var block = ReviewBlock(db, tr, "SKG-PERCEELNUMMER-SO");
+        using var number = new AttributeDefinition { Tag = "PERCEELNUMMER", Height = .9, TextString = "0" };
+        using var section = new AttributeDefinition { Tag = "SECTIE", Height = .9, TextString = "A", Position = new Point3d(-2, 0, 0) };
+        ReviewAppend(block, tr, number);
+        ReviewAppend(block, tr, section);
+        var ids = new List<ObjectId>();
+        foreach (var (value, code, color) in new[] { ("1747", "N", 1), ("32", "P", 1), ("3306", "N", 3) })
+        {
+            using var reference = new BlockReference(new Point3d(80 + ids.Count * 5d, 0, 0), block.ObjectId) { LayerId = layer };
+            ReviewAppend(ReviewModel(db, tr), tr, reference);
+            ids.Add(reference.ObjectId);
+            foreach (var (definition, text) in new[] { (number, value), (section, code) })
+            {
+                using var attribute = new AttributeReference();
+                attribute.SetAttributeFromBlock(definition, reference.BlockTransform);
+                attribute.Position += new Vector3d(0, ids.Count, 0);
+                attribute.TextString = text;
+                attribute.ColorIndex = color;
+                reference.AttributeCollection.AppendAttribute(attribute);
+                tr.AddNewlyCreatedDBObject(attribute, true);
+            }
+        }
+        var settings = new LegendSettings { IncludeQuantities = false };
+        var analysis = DrawingAnalyzer.Analyze(db, tr, settings, ids);
+        if (analysis.Entries.Count != 2 || analysis.Entries.Any(e => e.Description != "Perceelnummer"))
+            throw new InvalidOperationException("Perceelnummers moeten per kleur één regel opleveren.");
+        var built = LegendBuilder.BuildBlock(db, tr, analysis, settings, out _, out _);
+        var texts = ((BlockTableRecord)tr.GetObject(built, OpenMode.ForRead)).Cast<ObjectId>()
+            .Select(id => tr.GetObject(id, OpenMode.ForRead)).OfType<MText>().Select(t => t.Text).ToArray();
+        if (texts.Count(t => t == "nr.") != 2 || texts.Any(t => t is "1747" or "32" or "3306" or "N" or "P"))
+            throw new InvalidOperationException("Perceelvoorbeeld bevat brongegevens of mist de aanduiding nr.");
+        settings.MergeSymbolAttributes = true;
+        if (DrawingAnalyzer.Analyze(db, tr, settings, ids).Entries.Count != 2)
+            throw new InvalidOperationException("Kleurverschil verdwijnt bij samenvoegen van perceelnummers.");
+        settings.MergeSymbolAttributes = false;
+        var row = analysis.Entries.Single(e => e.Sources.Count == 2);
+        LegendContinuity.SetChoice(settings, row, ChoiceScope.Variant, example: "");
+        if (DrawingAnalyzer.Analyze(db, tr, settings, ids).Entries.Count != 3)
+            throw new InvalidOperationException("Gekozen bronvoorbeelden niet behouden.");
         foreach (var id in ids) tr.GetObject(id, OpenMode.ForWrite).Erase();
     }
 

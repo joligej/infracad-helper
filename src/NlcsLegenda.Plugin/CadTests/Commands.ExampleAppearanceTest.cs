@@ -33,7 +33,13 @@ public partial class Commands
                 using var pattern = new BlockTableRecord { Name = "EXAMPLE_PATTERN" };
                 blocks.Add(pattern); tr.AddNewlyCreatedDBObject(pattern, true);
                 using var patternHatch = AddAppearanceHatch(pattern, tr, 5);
+                using var thin = new BlockTableRecord { Name = "EXAMPLE_THIN" };
+                blocks.Add(thin); tr.AddNewlyCreatedDBObject(thin, true);
+                using var line = new Line(Point3d.Origin, new Point3d(5, 0, 0))
+                    { ColorIndex = 3, LineWeight = LineWeight.LineWeight018 };
+                thin.AppendEntity(line); tr.AddNewlyCreatedDBObject(line, true);
                 ExampleLibrary.WriteCatalog(source, tr, new[] {
+                    new LegendExample(thin.Name, "Leiding", "Test", 500, new[] { "NIEUW|WE|RI|GWA" }),
                     new LegendExample(square.Name, "Boom", "Test", 500, new[] { "NIEUW|WE|GR|BOOM" }),
                     new LegendExample(pattern.Name, "Asfalt", "Test", 500, new[] { "NIEUW|WE|VH|ASFALT" }) });
                 tr.Commit(); source.SaveAs(library, DwgVersion.Current);
@@ -67,11 +73,46 @@ public partial class Commands
                     || !references.SelectMany(r => ((BlockTableRecord)tr.GetObject(r.BlockTableRecord, OpenMode.ForRead)).Cast<ObjectId>())
                         .Select(id => tr.GetObject(id, OpenMode.ForRead)).OfType<Hatch>().Any(h => h.BackgroundColor.ColorIndex == 5))
                     throw new InvalidOperationException("Expliciete voorbeeldkeuze niet toegepast.");
+                CheckLineExample(doc.Database, tr, model, library);
                 tr.Abort();
             }
             finally { File.Delete(library); }
             doc.Editor.WriteMessage("\nEXAMPLEAPPEARANCE bronvorm, maat en achtergrondkleur behouden; expliciete keuze toegepast -> OK");
         }, message => doc.Editor.WriteMessage(message), "ExampleAppearanceTest");
+    }
+
+    private static void CheckLineExample(Database db, Transaction tr, BlockTableRecord model, string library)
+    {
+        using var source = new Line(Point3d.Origin, new Point3d(10, 0, 0))
+        {
+            LayerId = ReviewLayer(db, tr, "N-WE-RI-GWA-G"), ColorIndex = 3, LineWeight = LineWeight.LineWeight100
+        };
+        model.AppendEntity(source); tr.AddNewlyCreatedDBObject(source, true);
+        var legend = new LegendDefinition
+        {
+            Name = "Lijndikte", GroupName = LegendRegistry.NewGroupName(), Scope = LegendScope.Selection,
+            SourceHandles = { source.ObjectId.NonForwardedHandle.ToString() },
+            Settings = new() { Scale = 500, ExampleLibraryPath = library, IncludeRemarks = false, IncludeScaleBar = false }
+        };
+        var registry = new LegendRegistry();
+        registry.Add(legend);
+        BuildManagedLegend(db, tr, registry, legend, out _, out _);
+        var row = legend.Rows.Single();
+        if (row.ExampleDisplay.Single().LineWeight != 100)
+            throw new InvalidOperationException("Bibliotheekvoorbeeld overschrijft de lijndikte van de bron.");
+        LegendComposition.Lock(legend);
+        var table = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var block = (BlockTableRecord)tr.GetObject(table[row.SampleBlock], OpenMode.ForRead);
+        var line = (Polyline)tr.GetObject(block.Cast<ObjectId>().Single(), OpenMode.ForWrite);
+        line.LineWeight = LineWeight.LineWeight018;
+        BuildManagedLegend(db, tr, registry, legend, out _, out _, refresh: true);
+        var updated = legend.Rows.Single();
+        if (updated.Id != row.Id || updated.ExampleDisplay.Single().LineWeight != 100
+            || ManagedLegendExamples.ReadBlock(db, tr, updated.SampleBlock).Single().LineWeight != 100)
+            throw new InvalidOperationException("De lijndikte van het oude voorbeeld is niet hersteld.");
+        BuildManagedLegend(db, tr, registry, legend, out _, out _, refresh: true);
+        if (legend.Rows.Single().SampleBlock != updated.SampleBlock)
+            throw new InvalidOperationException("Het herstelde voorbeeld is onnodig opnieuw getekend.");
     }
 
     private static Hatch AddAppearanceHatch(BlockTableRecord target, Transaction tr, short background)

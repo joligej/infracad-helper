@@ -151,17 +151,31 @@ internal static class LegendRowSamples
             .DistinctBy(r => r.Id).Where(r => r.SampleBlock.Length > 0).ToArray();
         var matches = new LegendMatches(rows, entries);
         var visible = refresh && legend.CompositionLocked ? legend.Rows.Select(r => r.Id).ToHashSet() : new();
-        foreach (var row in rows.Where(r => !matches.For(r).Any(e => !visible.Contains(r.Id) || e.Status == r.Status)))
+        var links = legend.Settings.RowChoices.Where(c => c.PreviousRowId.Length > 0).ToLookup(c => c.PreviousRowId);
+        foreach (var row in rows)
         {
+            var link = links[row.Id].LastOrDefault();
+            if (link is not null ? entries.Any(e => link.MatchesSource(e, row.Status))
+                : matches.For(row).Any(e => !visible.Contains(row.Id) || e.Status == row.Status)) continue;
             // alleen eerder getekende regels, nooit verborgen voorstellen
-            bool own = row.Manual || row.Sources.All(s => s.SourceHandle.Length == 0);
+            var sources = link?.Sources ?? row.Sources;
+            bool own = link is null && (row.Manual || sources.All(s => s.SourceHandle.Length == 0));
             if (visible.Contains(row.Id) && (own || legend.Settings.RetainMissingRows)
-                && (own || !row.Sources.All(s => analysis.SuppressedSourceIds.Contains(s.Id))))
+                && (own || !sources.All(s => analysis.SuppressedSourceIds.Contains(s.Id))))
             {
-                if (legend.Settings.RowChoices.Any(c => c.PreviousRowId == row.Id && entries.Any(c.Matches))) continue;
                 var saved = row.RetainedEntry();
-                saved.MissingSource = !own;
-                saved.SourceNotice = own ? "" : "Geen actuele bron gevonden. Het goedgekeurde voorbeeld blijft staan.";
+                var xrefs = sources.Select(s => LayerNaming.SourceName(s.Layer))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                bool disabled = legend.Settings.SourceFiles.Count == 0 && xrefs.Length > 0
+                    && xrefs.All(x => x.Length > 0 && !legend.Settings.IsXrefIncluded(x));
+                bool excluded = !own && !disabled && analysis.Omitted.Count > 0
+                    && LegendContinuity.Related(sources, analysis.Omitted.SelectMany(e => e.Sources));
+                saved.MissingSource = !own && !disabled && !excluded;
+                saved.ExcludedBySource = !own && (disabled || excluded);
+                saved.SourceNotice = own ? "" : disabled
+                    ? $"Xref uitgeschakeld ({string.Join(", ", xrefs)}). Het goedgekeurde voorbeeld blijft staan."
+                    : excluded ? "Deze bron is uitgesloten in Samenstellen. Het goedgekeurde voorbeeld blijft staan."
+                    : "Geen actuele bron gevonden. Het goedgekeurde voorbeeld blijft staan.";
                 entries.Add(saved);
                 continue;
             }
@@ -175,7 +189,7 @@ internal static class LegendRowSamples
             if (standalone) { retained.MissingSource = false; retained.SourceNotice = ""; }
             LegendContinuity.ApplyChoices(legend.Settings, new() { retained });
             if (retained.SourceExcluded ?? row.ExclusionKeys.Any(legend.Settings.IsEntryExcluded)) continue;
-            if (legend.Settings.RowChoices.Any(c => c.PreviousRowId == row.Id && entries.Any(c.Matches))) continue;
+
             entries.Add(retained);
             int index = legend.Settings.ManualEntryOrder.IndexOf(row.OrderKey);
             if (index >= 0) legend.Settings.ManualEntryOrder[index] = LegendOrder.Key(retained);

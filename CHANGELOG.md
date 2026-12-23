@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.47.0 (2026-12-23)
+
+- In **Legenda’s** kun je zoeken op naam, bron, schaal en samenstelling. Kies een regel om die legenda bij te werken of dubbelklik om in te zoomen.
+- **Bronbestanden**, **Xrefs** en **Kaartvensters** staan direct op het lint. In de instellingen kun je zoeken op een combinatie van groep en veld.
+- In **Xrefs** zie je hoeveel bestanden automatisch meetellen. Met **Alleen eigen keuzes** houd je de zelf aangevinkte xrefs over.
+- Bij **Bijwerken** kun je filteren op het soort wijziging. In **Samenstelling vastzetten** blijven je vinkjes staan terwijl je zoekt.
+- Een vastgezette legenda met gekoppelde regels kan de oorspronkelijke objecten herkennen als de xref opnieuw is geplaatst. Ontbreekt een deel van de selectie, dan blijven de koppelingen bewaard. Bij twijfel blijft het goedgekeurde voorbeeld staan.
+- Bij samengevoegde varianten blijft het gekozen voorbeeld in gebruik zolang het in de bron voorkomt.
+- Een vaste regel blijft één regel als dezelfde objecten nu over meerdere varianten verdeeld zijn. Bij een andere selectie kun je in **Overzicht** het oude voorbeeld vergelijken met de mogelijke bronnen.
+- **Bijwerken** maakt onderscheid tussen een ontbrekende bron, een uitgeschakelde xref en een uitgesloten regel. Lijnen die de bron volgen krijgen ook bij een oud voorbeeldblok weer de juiste lijndikte.
+- Bij het terugzetten van de standaardinstellingen, het laden van een profiel en het overnemen van instellingen blijven de gekozen bronbestanden en kaartvensters behouden.
+- Verschillende perceelnummers in het blok `SKG-PERCEELNUMMER-SO` krijgen samen het voorbeeld *nr.*.
+
 ## 1.46.0 (2026-12-22)
 
 - In het lint staan de veelgebruikte opdrachten bovenaan. Klik onder een groep op het pijltje voor de overige opdrachten.

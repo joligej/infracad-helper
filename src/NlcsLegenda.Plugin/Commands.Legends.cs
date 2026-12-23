@@ -21,17 +21,12 @@ public partial class Commands
         if (!batch) LegendManagement.PruneEmpty(db, tr, registry, def.Id);
         var excluded = def.Settings.SourceFiles.Count == 0
             ? LegendManagement.CollectManagedIds(db, tr, registry) : new HashSet<ObjectId>();
-        var selection = LegendManagement.SourceSelection(db, def, def.Settings, excluded, out var missing);
-        if (missing > 0)
-            note = missing == 1 ? "Eén bronobject ontbreekt" : $"{missing} bronobjecten ontbreken";
-        else if (selection is { Length: 0 } && def.SourceHandles.Count > 0)
-            note = "De opgeslagen selectie bevat geen bruikbare objecten";
-
         var originalSettings = refresh && def.CompositionLocked ? def.Settings.Clone() : null;
         LinkedLegendExamples.Refresh(db, tr, def);
-        // eigen omschrijvingen per legenda
-        var analysis = DrawingAnalyzer.Analyze(db, tr, def.Settings, selection, DescriptionCatalog.Default(), excluded,
-            trackSuppressedContents: def.Settings.RetainMissingRows && (def.Rows.Count > 0 || def.ApprovedRows.Count > 0));
+        var analysis = DrawingAnalyzer.AnalyzeLegend(db, tr, def, def.Settings, excluded,
+            trackSuppressedContents: def.Settings.RetainMissingRows && (def.Rows.Count > 0 || def.ApprovedRows.Count > 0),
+            originalSettings: originalSettings);
+        note = string.Join(" ", analysis.SelectionNotes.Select(n => $"{n.Description}: {n.Details}")).TrimEnd('.');
         if (def.Settings.SourceFiles.Count > 0 && analysis.SourceStamp.Length == 0)
         {
             if (def.Rows.Count > 0 && (def.SourceStamp.Length > 0 || def.CompositionLocked))
@@ -76,14 +71,19 @@ public partial class Commands
         var savedRows = new List<SavedLegendRow>();
         var drawingSettings = LegendViewport.FitSettings(db, tr, def, out var maximumWidth);
         var btrId = LegendBuilder.BuildBlock(db, tr, analysis, drawingSettings, out rows, out var issues,
-            (entry, sample) => savedRows.Add(entry.Retained
-                ? LegendRowSamples.SaveRetained(def, entry)
-                : LegendRowSamples.Save(db, tr, entry, sample, drawingSettings.RenderScale)), maximumWidth);
+            (entry, sample) =>
+            {
+                var previous = refresh && def.CompositionLocked ? def.Rows.FirstOrDefault(r => r.Id == entry.ApprovedRowId) : null;
+                if (entry.Retained) savedRows.Add(LegendRowSamples.SaveRetained(def, entry));
+                else if (previous is not null && LegendComposition.KeepSavedRow(previous, entry))
+                    savedRows.Add(previous.Clone());
+                else savedRows.Add(LegendRowSamples.Save(db, tr, entry, sample, drawingSettings.RenderScale));
+            }, maximumWidth);
         if (def.CompositionLocked && savedRows.DistinctBy(r => r.Id).Count() != savedRows.Count)
             throw new InvalidOperationException("Twee regels verwijzen naar hetzelfde voorbeeld. Controleer de bronkeuze in Overzicht.");
         def.Rows = savedRows;
         def.SourceStamp = analysis.SourceStamp;
-        LegendComposition.Remember(def, savedRows);
+        LegendComposition.Remember(def, savedRows, refresh);
         if (issues.Count > 0)
             throw new InvalidOperationException($"Legenda niet gewijzigd: {issues[0].Reason}");
         var ownerId = SymbolUtilityServices.GetBlockModelSpaceId(db);
@@ -91,7 +91,7 @@ public partial class Commands
         {
             var owners = LegendManagement.ResolveHandles(db, new[] { def.SpaceHandle }, out _);
             if (owners.Length != 1 || tr.GetObject(owners[0], OpenMode.ForRead) is not BlockTableRecord { IsLayout: true })
-                throw new InvalidOperationException("De ruimte van de overgenomen legenda ontbreekt; kies opnieuw waar de legenda hoort.");
+                throw new InvalidOperationException("De oorspronkelijke ruimte ontbreekt. Kies opnieuw waar de legenda hoort.");
             ownerId = owners[0];
         }
         var ms = (BlockTableRecord)tr.GetObject(ownerId, OpenMode.ForWrite);
@@ -153,11 +153,7 @@ public partial class Commands
         try
         {
             if (!ResolveMutationTarget(doc.Editor, doc.Database, out var target, pickVerb: "resetten")) return;
-            var choice = new PromptKeywordOptions("\nEigen instellingen en samenstelling vervangen door de globale standaard? [Resetten/Annuleren]", "Resetten Annuleren") { AllowNone = true };
-            choice.Keywords.Default = "Annuleren";
-            var answer = doc.Editor.GetKeywords(choice);
-            if (answer.Status != PromptStatus.OK || answer.StringResult != "Resetten") return;
-            ResetLegend(doc.Editor, doc.Database, target);
+            ConfirmReset(doc.Editor, doc.Database, target);
         }
         catch (Exception ex) when (!ExceptionSafety.IsFatal(ex))
         {
@@ -165,10 +161,25 @@ public partial class Commands
         }
     }
 
+    private void ConfirmReset(Editor ed, Database db, MutationTarget target)
+    {
+        var choice = new PromptKeywordOptions("\nEigen instellingen en samenstelling vervangen door de globale standaard? [Resetten/Annuleren]", "Resetten Annuleren") { AllowNone = true };
+        choice.Keywords.Default = "Annuleren";
+        var answer = ed.GetKeywords(choice);
+        if (answer.Status == PromptStatus.OK && answer.StringResult == "Resetten")
+            ResetLegend(ed, db, target);
+    }
+
+    private static void KeepSourceSelection(LegendSettings settings, LegendSettings current)
+    {
+        settings.SourceFiles = new(current.SourceFiles);
+        settings.SourceViewportHandles = new(current.SourceViewportHandles);
+    }
+
     private string? ResetLegend(Editor editor, Database database, MutationTarget target)
     {
         var settings = LoadGlobalDefaults();
-        settings.SourceFiles = GetTargetSettings(database, target).SourceFiles.ToList();
+        KeepSourceSelection(settings, GetTargetSettings(database, target));
         settings.KnownEntryKeys.Clear();
         return ApplySettingsAndRebuild(editor, database, target.LegendId, settings, resetRows: true);
     }
@@ -228,36 +239,28 @@ public partial class Commands
                     return;
                 }
 
-                ed.WriteMessage($"\n{registry.Legends.Count} legenda('s):");
-                for (int i = 0; i < registry.Legends.Count; i++)
+                bool script = ScriptActive();
+                string? command;
+                LegendDefinition? selected = null;
+                if (script)
                 {
-                    var l = registry.Legends[i];
-                    var src = l.Settings.SourceFiles.Count > 0 ? $"{l.Settings.SourceFiles.Count} losse DWG’s"
-                        : l.Scope == LegendScope.Selection ? $"selectie ({l.SourceHandles.Count})" : "hele tekening";
-                    ed.WriteMessage($"\n  {i + 1}. {l.Name} — {src}");
+                    command = ManagerCommand(ed, registry);
+                    if (command is null) return;
+                    if (command is not ("Opschonen" or "Alles" or "Bijwerken" or "Resetten"))
+                    {
+                        selected = PickFromList(ed, registry.Legends, command);
+                        if (selected is null) continue;
+                    }
+                }
+                else
+                {
+                    using var dialog = new LegendListDialog(registry.Legends, SourceLabel);
+                    if (Autodesk.AutoCAD.ApplicationServices.Application.ShowModalDialog(dialog) != System.Windows.Forms.DialogResult.OK) return;
+                    command = dialog.Command;
+                    selected = dialog.Selected;
                 }
 
-                var pko = new PromptKeywordOptions("\nActie");
-                pko.Keywords.Add("Opschonen");
-                pko.Keywords.Add("Bijwerken");
-                pko.Keywords.Add("Alles");
-                pko.Keywords.Add("Resetten");
-                pko.Keywords.Add("Instellingen");
-                pko.Keywords.Add("Overnemen");
-                pko.Keywords.Add("Standaardmaken");
-                pko.Keywords.Add("Dupliceren");
-                pko.Keywords.Add("Herkomst");
-                pko.Keywords.Add("Zoom");
-                pko.Keywords.Add("Naam");
-                pko.Keywords.Add("Verwijderen");
-                pko.Keywords.Add("Klaar");
-                pko.Keywords.Default = "Klaar";
-                pko.AllowNone = true;
-                var res = ed.GetKeywords(pko);
-                if (res.Status != PromptStatus.OK || res.StringResult == "Klaar")
-                    return;
-
-                switch (res.StringResult)
+                switch (command)
                 {
                     case "Opschonen":
                         using (var tr = db.TransactionManager.StartTransaction())
@@ -268,24 +271,61 @@ public partial class Commands
                             ed.WriteMessage("\nLege registraties verwijderd: " + (removed.Count > 0 ? string.Join(", ", removed) : "geen"));
                         }
                         break;
-                    case "Bijwerken": NlcsLegendaUpdate(); break;
+                    case "Bijwerken" when script: NlcsLegendaUpdate(); break;
+                    case "Resetten" when script: NlcsLegendaReset(); break;
                     case "Alles": UpdateAllLegends(ed, db); break;
-                    case "Resetten": NlcsLegendaReset(); break;
-                    case "Instellingen": ManagerEditSettings(ed, db, registry); break;
-                    case "Overnemen": ManagerCopySettings(ed, db, registry); break;
-                    case "Standaardmaken": ManagerMakeGlobalDefault(ed, db, registry); break;
-                    case "Dupliceren": ManagerDuplicate(ed, db, registry); break;
-                    case "Herkomst": ManagerEditSource(ed, db, registry); break;
-                    case "Zoom": ManagerZoom(ed, db, registry); break;
-                    case "Naam": ManagerRename(ed, db, registry); break;
-                    case "Verwijderen": ManagerDelete(ed, db, registry); break;
+                    case "Bijwerken" when selected is not null: UpdateLegend(ed, db, selected); break;
+                    case "Resetten" when selected is not null: ConfirmReset(ed, db, MutationTarget.ForLegend(selected)); break;
+                    case "Instellingen" when selected is not null: ManagerEditSettings(ed, db, selected); break;
+                    case "Overnemen" when selected is not null: ManagerCopySettings(ed, db, registry, selected); break;
+                    case "Standaardmaken" when selected is not null: ManagerMakeGlobalDefault(ed, db, selected); break;
+                    case "Dupliceren" when selected is not null: ManagerDuplicate(ed, db, selected); break;
+                    case "Herkomst" when selected is not null: ManagerEditSource(ed, db, selected); break;
+                    case "Zoom" when selected is not null: ManagerZoom(ed, db, selected); break;
+                    case "Naam" when selected is not null: ManagerRename(ed, db, selected); break;
+                    case "Verwijderen" when selected is not null: ManagerDelete(ed, db, selected); break;
                 }
+                if (!script) return;
             }
         }
         catch (Exception ex) when (!ExceptionSafety.IsFatal(ex))
         {
             ed.WriteMessage($"\nNLCSLEGENDABEHEER fout: {ex.Message}");
         }
+    }
+
+    private static bool ScriptActive() => (Convert.ToInt32(AcApp.GetSystemVariable("CMDACTIVE")) & 4) != 0;
+
+    private static string? ManagerCommand(Editor ed, LegendRegistry registry)
+    {
+        ed.WriteMessage($"\n{registry.Legends.Count} legenda('s):");
+        for (int i = 0; i < registry.Legends.Count; i++)
+        {
+            var l = registry.Legends[i];
+            var src = SourceLabel(l);
+            ed.WriteMessage($"\n  {i + 1}. {l.Name} — {src}");
+        }
+
+        var pko = new PromptKeywordOptions("\nActie");
+        pko.Keywords.Add("Opschonen");
+        pko.Keywords.Add("Bijwerken");
+        pko.Keywords.Add("Alles");
+        pko.Keywords.Add("Resetten");
+        pko.Keywords.Add("Instellingen");
+        pko.Keywords.Add("Overnemen");
+        pko.Keywords.Add("Standaardmaken");
+        pko.Keywords.Add("Dupliceren");
+        pko.Keywords.Add("Herkomst");
+        pko.Keywords.Add("Zoom");
+        pko.Keywords.Add("Naam");
+        pko.Keywords.Add("Verwijderen");
+        pko.Keywords.Add("Klaar");
+        pko.Keywords.Default = "Klaar";
+        pko.AllowNone = true;
+        var res = ed.GetKeywords(pko);
+        if (res.Status != PromptStatus.OK || res.StringResult == "Klaar")
+            return null;
+        return res.StringResult;
     }
 
     private void UpdateAllLegends(Editor ed, Database db, bool changedOnly = false)
@@ -350,35 +390,44 @@ public partial class Commands
         if (ok > 0) PurgePending(db);
         ed.WriteMessage($"\n{ok} bijgewerkt, {skipped} overgeslagen, {failed} mislukt.");
         if (changedOnly && ok + skipped + failed == 0)
-            ed.WriteMessage("\nGeen legenda met losse bronbestanden. Kies Bronbestanden of werk de tekening bij via Legenda's > Alles.");
+            ed.WriteMessage("\nGeen legenda met losse bronbestanden. Kies Bronbestanden of ga naar Legenda’s > Meer > Alle legenda’s bijwerken.");
     }
 
-    private void ManagerZoom(Editor ed, Database db, LegendRegistry registry)
+    private static void ManagerZoom(Editor ed, Database db, LegendDefinition def)
     {
-        var def = PickLegendFromList(ed, registry, "zoomen naar");
-        if (def is null) return;
-        using var tr = db.TransactionManager.StartTransaction();
-        if (LegendManagement.TryGetGroupExtents(db, tr, def.GroupName, out var ext))
+        string layout;
+        Extents3d bounds;
+        using (var tr = db.TransactionManager.StartTransaction())
         {
-            var doc = AcApp.DocumentManager.MdiActiveDocument;
-            using var view = doc.Editor.GetCurrentView();
-            view.CenterPoint = new Point2d((ext.MinPoint.X + ext.MaxPoint.X) / 2, (ext.MinPoint.Y + ext.MaxPoint.Y) / 2);
-            view.Width = (ext.MaxPoint.X - ext.MinPoint.X) * 1.2;
-            view.Height = (ext.MaxPoint.Y - ext.MinPoint.Y) * 1.2;
-            doc.Editor.SetCurrentView(view);
-            ed.WriteMessage($"\nGezoomd naar \"{def.Name}\".");
+            if (!LegendManagement.TryGetGroupExtents(db, tr, def.GroupName, out bounds))
+            {
+                ed.WriteMessage($"\n\"{def.Name}\" heeft geen zichtbare geometrie.");
+                return;
+            }
+            var groups = (DBDictionary)tr.GetObject(db.GroupDictionaryId, OpenMode.ForRead);
+            var group = (Group)tr.GetObject(groups.GetAt(def.GroupName), OpenMode.ForRead);
+            var id = group.GetAllEntityIds().First(i => !i.IsNull && i.IsValid && !i.IsErased);
+            var entity = (Entity)tr.GetObject(id, OpenMode.ForRead);
+            var space = (BlockTableRecord)tr.GetObject(entity.OwnerId, OpenMode.ForRead);
+            layout = ((Layout)tr.GetObject(space.LayoutId, OpenMode.ForRead)).LayoutName;
+            tr.Commit();
         }
-        else
-        {
-            ed.WriteMessage($"\n\"{def.Name}\" heeft geen zichtbare geometrie.");
-        }
-        tr.Commit();
+        // nooit de schaal van het actieve kaartvenster wijzigen
+        if (LayoutManager.Current.CurrentLayout != layout) LayoutManager.Current.CurrentLayout = layout;
+        if (!db.TileMode && Convert.ToInt32(AcApp.GetSystemVariable("CVPORT")) != 1) ed.SwitchToPaperSpace();
+        using var view = ed.GetCurrentView();
+        var transform = Matrix3d.Rotation(view.ViewTwist, Vector3d.ZAxis, Point3d.Origin)
+            * Matrix3d.WorldToPlane(view.ViewDirection) * Matrix3d.Displacement(view.Target.GetAsVector().Negate());
+        bounds.TransformBy(transform);
+        view.CenterPoint = new Point2d((bounds.MinPoint.X + bounds.MaxPoint.X) / 2, (bounds.MinPoint.Y + bounds.MaxPoint.Y) / 2);
+        double ratio = view.Width / view.Height;
+        view.Height = 1.2 * Math.Max(.1, Math.Max(bounds.MaxPoint.Y - bounds.MinPoint.Y, (bounds.MaxPoint.X - bounds.MinPoint.X) / ratio));
+        view.Width = view.Height * ratio;
+        ed.SetCurrentView(view);
     }
 
-    private void ManagerRename(Editor ed, Database db, LegendRegistry registry)
+    private void ManagerRename(Editor ed, Database db, LegendDefinition def)
     {
-        var def = PickLegendFromList(ed, registry, "hernoemen");
-        if (def is null) return;
         var pso = new PromptStringOptions($"\nNieuwe naam voor \"{def.Name}\":") { AllowSpaces = true };
         var sr = ed.GetString(pso);
         if (sr.Status != PromptStatus.OK || string.IsNullOrWhiteSpace(sr.StringResult))
@@ -396,10 +445,8 @@ public partial class Commands
         tr.Commit();
     }
 
-    private void ManagerDelete(Editor ed, Database db, LegendRegistry registry)
+    private void ManagerDelete(Editor ed, Database db, LegendDefinition def)
     {
-        var def = PickLegendFromList(ed, registry, "verwijderen");
-        if (def is null) return;
         if (!AskYesNo(ed, $"\"{def.Name}\" verwijderen?", false))
             return;
         using var tr = db.TransactionManager.StartTransaction();
@@ -416,46 +463,38 @@ public partial class Commands
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private void ManagerEditSettings(Editor ed, Database db, LegendRegistry registry)
+    private void ManagerEditSettings(Editor ed, Database db, LegendDefinition def)
     {
-        var def = PickLegendFromList(ed, registry, "de instellingen aanpassen van");
-        if (def is null) return;
         EditTargetSettings(ed, db, MutationTarget.ForLegend(def), def.Settings.Clone());
     }
 
-    private void ManagerCopySettings(Editor ed, Database db, LegendRegistry registry)
+    private void ManagerCopySettings(Editor ed, Database db, LegendRegistry registry, LegendDefinition target)
     {
         if (registry.Legends.Count < 2)
         {
-            ed.WriteMessage("\nEr is maar één legenda; er is niets om instellingen van over te nemen.");
+            ed.WriteMessage("\nJe hebt een tweede legenda nodig om instellingen over te nemen.");
             return;
         }
-        var target = PickLegendFromList(ed, registry, "de instellingen wijzigen van");
-        if (target is null) return;
         var sources = registry.Legends.Where(l => l.Id != target.Id).ToList();
         var source = PickFromList(ed, sources, "instellingen overnemen van");
         if (source is null) return;
         if (!AskYesNo(ed, $"Instellingen van \"{source.Name}\" overnemen in \"{target.Name}\"?", true))
             return;
         var settings = source.Settings.Clone();
-        settings.SourceFiles = target.Settings.SourceFiles.ToList();
+        KeepSourceSelection(settings, target.Settings);
         ApplySettingsAndRebuild(ed, db, target.Id, settings);
     }
 
-    private void ManagerMakeGlobalDefault(Editor ed, Database db, LegendRegistry registry)
+    private void ManagerMakeGlobalDefault(Editor ed, Database db, LegendDefinition def)
     {
-        var def = PickLegendFromList(ed, registry, "als globale standaard gebruiken");
-        if (def is null) return;
         if (!AskYesNo(ed, $"Instellingen van \"{def.Name}\" als globale standaard voor nieuwe legenda's gebruiken?", true))
             return;
         SaveGlobalDefaults(def.Settings);
         ed.WriteMessage($"\nGlobale standaard bijgewerkt op basis van \"{def.Name}\". Bestaande legenda's blijven ongewijzigd.");
     }
 
-    private void ManagerDuplicate(Editor ed, Database db, LegendRegistry registry)
+    private void ManagerDuplicate(Editor ed, Database db, LegendDefinition def)
     {
-        var def = PickLegendFromList(ed, registry, "dupliceren");
-        if (def is null) return;
 
         string note;
         string newName;
@@ -481,28 +520,25 @@ public partial class Commands
         if (note.Length > 0) ed.WriteMessage("\n" + note);
     }
 
-    private void ManagerEditSource(Editor ed, Database db, LegendRegistry registry)
+    private void ManagerEditSource(Editor ed, Database db, LegendDefinition def)
     {
-        var def = PickLegendFromList(ed, registry, "de bron aanpassen van");
-        if (def is null) return;
         if (def.Settings.SourceFiles.Count > 0)
         {
             ed.WriteMessage("\nDeze legenda gebruikt losse DWG’s. Kies eerst Bronbestanden > Tekening om een selectie uit deze tekening te gebruiken.");
             return;
         }
-        if (def.Scope != LegendScope.Selection)
-        {
-            ed.WriteMessage("\nAlleen selectie-legenda's hebben een aanpasbare bron; deze omvat de hele tekening.");
-            return;
-        }
-
-        var pko = new PromptKeywordOptions("\nBron")
+        bool hasSelection = def.Scope == LegendScope.Selection && def.SourceHandles.Count > 0
+            && def.Settings.SourceViewportHandles.Count == 0;
+        var pko = new PromptKeywordOptions($"\nBron ({SourceLabel(def)})")
         {
             AllowNone = true
         };
         pko.Keywords.Add("Vervangen");
-        pko.Keywords.Add("Toevoegen");
-        pko.Keywords.Add("Weghalen");
+        if (hasSelection)
+        {
+            pko.Keywords.Add("Toevoegen");
+            pko.Keywords.Add("Weghalen");
+        }
         pko.Keywords.Add("Annuleren");
         pko.Keywords.Default = "Vervangen";
         var mode = ed.GetKeywords(pko);
@@ -512,7 +548,7 @@ public partial class Commands
         var sel = ed.GetSelection();
         if (sel.Status != PromptStatus.OK)
         {
-            ed.WriteMessage("\nGeen selectie; bron ongewijzigd.");
+            ed.WriteMessage("\nGeen objecten geselecteerd. De bron blijft hetzelfde.");
             return;
         }
 
@@ -540,12 +576,14 @@ public partial class Commands
                 if (deduped.Count == 0)
                 {
                     tr.Commit();
-                    ed.WriteMessage("\nDe nieuwe bron zou leeg zijn; bron ongewijzigd.");
+                    ed.WriteMessage("\nDe selectie zou leeg zijn. De bestaande bron blijft in gebruik.");
                     return;
                 }
 
+                target.Scope = LegendScope.Selection;
+                target.Settings.SourceViewportHandles.Clear();
                 target.SourceHandles = deduped;
-                BuildManagedLegend(db, tr, reg, target, out _, out note);
+                BuildManagedLegend(db, tr, reg, target, out _, out note, refresh: true);
                 LegendStore.Save(db, tr, reg);
                 tr.Commit();
             }
@@ -735,8 +773,7 @@ public partial class Commands
         if (HostEnvironment.IsCoreConsole)
         {
             ed.WriteMessage(
-                $"\nMeerdere legenda's gevonden. Kies er headless één via de omgevingsvariabele " +
-                $"{TargetEnvVar} (legenda-id of unieke naam). Geen wijziging doorgevoerd.");
+                $"\nMeerdere legenda’s gevonden. Geef de legenda-id of een unieke naam op in {TargetEnvVar}. Er is niets gewijzigd.");
             return null;
         }
 
@@ -757,11 +794,8 @@ public partial class Commands
             ed.WriteMessage("\nDat object hoort niet bij een beheerde legenda.");
         }
 
-        return PickLegendFromList(ed, registry, actie);
+        return PickFromList(ed, registry.Legends, actie);
     }
-
-    private static LegendDefinition? PickLegendFromList(Editor ed, LegendRegistry registry, string actie)
-        => PickFromList(ed, registry.Legends, actie);
 
     private static LegendDefinition? PickFromList(
         Editor ed, IReadOnlyList<LegendDefinition> legends, string actie)
@@ -770,6 +804,13 @@ public partial class Commands
             return null;
         if (legends.Count == 1)
             return legends[0];
+
+        if (!HostEnvironment.IsCoreConsole && !ScriptActive())
+        {
+            using var dialog = new LegendListDialog(legends, SourceLabel, actie);
+            return Autodesk.AutoCAD.ApplicationServices.Application.ShowModalDialog(dialog) == System.Windows.Forms.DialogResult.OK
+                ? dialog.Selected : null;
+        }
 
         ed.WriteMessage($"\nWelke legenda {actie}:");
         for (int i = 0; i < legends.Count; i++)

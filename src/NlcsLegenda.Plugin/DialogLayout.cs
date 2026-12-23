@@ -152,8 +152,20 @@ internal sealed class SettingsStack : TableLayoutPanel
     protected override void OnLayout(LayoutEventArgs e)
     {
         foreach (Control control in Controls)
-            if (control is Label or CheckBox)
-                control.MaximumSize = new Size(Math.Max(1, ClientSize.Width - Padding.Horizontal - control.Margin.Horizontal), 0);
+        {
+            int width = Math.Max(1, ClientSize.Width - Padding.Horizontal - control.Margin.Horizontal);
+            if (control is Label)
+                control.MaximumSize = new Size(width, 0);
+            else if (control is CheckBox check && width > Font.Height * 2)
+            {
+                // ruimte voor meerregelige tekst naast het vinkje
+                check.AutoSize = false;
+                int textWidth = width - check.LogicalToDeviceUnits(21);
+                int textHeight = TextRenderer.MeasureText(check.Text, check.Font, new Size(Math.Max(1, textWidth), int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height;
+                check.Height = Math.Max(check.Font.Height, textHeight) + check.LogicalToDeviceUnits(4);
+            }
+        }
         base.OnLayout(e);
         if (Parent is ScrollableControl { AutoScroll: true } scroll)
         {
@@ -185,9 +197,10 @@ internal sealed class SettingsRow : Panel
         SuspendLayout();
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Margin = new Padding(3, 3, 3, 6);
-        _label = new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 6, 4) };
+        Margin = new Padding(3, 2, 3, 3);
+        _label = new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 2, 6, 2) };
         _input = input;
+        _input.AccessibleName ??= text.TrimEnd(':');
         Controls.Add(_label);
         Controls.Add(_input);
         ResumeLayout(true);
@@ -196,11 +209,12 @@ internal sealed class SettingsRow : Panel
     private int Arrange(int width, bool apply)
     {
         bool stacked = width < Font.Height * 27;
-        int split = stacked ? width : (int)(width * 0.48);
+        int split = stacked ? width : Math.Min((int)(width * 0.48), Font.Height * 15);
         int labelWidth = Math.Max(1, split - _label.Margin.Horizontal);
         int labelHeight = _label.GetPreferredSize(new Size(labelWidth, 0)).Height;
         int left = stacked ? 0 : split;
         int inputWidth = Math.Max(1, width - left - _input.Margin.Horizontal);
+        if (_input is NumericUpDown) inputWidth = Math.Min(inputWidth, Font.Height * 8);
         int inputHeight = _input.GetPreferredSize(new Size(inputWidth, 0)).Height;
         int first = labelHeight + _label.Margin.Vertical;
         int second = inputHeight + _input.Margin.Vertical;

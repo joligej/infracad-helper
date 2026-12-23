@@ -17,6 +17,23 @@ public class LegendGroupingTests
     }
 
     [Fact]
+    public void ParcelNumberUsesBlockNameUnlessAnOwnDescriptionWasChosen()
+    {
+        Assert.True(NlcsLayerParser.TryParse("B-WE-KG-GRENS_KADASTRAAL-S", out var layer));
+        string Title(string block, DescriptionSource source) =>
+            Assert.Single(LegendGrouping.Build(new[] { layer! }, new LegendSettings(),
+                _ => "Kadastrale grens", symbolBlock: _ => block, descriptionSourceOf: _ => source)).Description;
+
+        const string parcel = "situatie|kadaster|skg-perceelnummer-so";
+        Assert.Equal("Perceelnummer", Title(parcel, DescriptionSource.Laagbeschrijving));
+        Assert.Equal("Kadastrale grens", Title(parcel, DescriptionSource.EigenKoppeling));
+        Assert.Equal("Kadastrale grens", Title("SKG-GRENS-SO", DescriptionSource.Laagbeschrijving));
+        Assert.Equal("nr.", SymbolDescription.ParcelExample("perceelnummer"));
+        Assert.Equal("", SymbolDescription.ParcelExample("SECTIE"));
+        Assert.Null(SymbolDescription.ParcelExample("TYPE"));
+    }
+
+    [Fact]
     public void LineAndHatchOfSameElement_StaySeparate()
     {
         var entries = Build(

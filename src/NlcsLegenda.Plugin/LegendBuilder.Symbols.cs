@@ -235,6 +235,13 @@ public static partial class LegendBuilder
                     var attributeStyle = DrawingAnalyzer.EntityStyle(attribute, tr, parentStyle, attributeLayer);
                     if (!((LayerTableRecord)tr.GetObject(attribute.LayerId, OpenMode.ForRead)).IsPlottable || sample?.FrozenLayers.Contains(attribute.LayerId) == true) continue;
                     using var multiline = attribute.IsMTextAttribute ? attribute.MTextAttribute : null;
+                    if (sample?.GenericParcelNumber == true && reference.ObjectId == probe.ObjectId
+                        && SymbolDescription.ParcelExample(attribute.Tag) is { } example)
+                    {
+                        if (example.Length == 0) continue;
+                        if (multiline is null) attribute.TextString = example;
+                        else multiline.Contents = example;
+                    }
                     var text = multiline ?? SymbolTextToMText(btr, tr, attribute);
                     if (multiline is not null)
                     {

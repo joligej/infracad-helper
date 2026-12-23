@@ -49,8 +49,7 @@ public partial class Commands
             var definition = registry.FindById(target.LegendId)
                 ?? throw new InvalidOperationException("Deze legenda bestaat niet meer.");
             var managed = LegendManagement.CollectManagedIds(db, tr, registry);
-            var selection = LegendManagement.SourceSelection(db, definition, probe, managed, out _);
-            analysis = DrawingAnalyzer.Analyze(db, tr, probe, selection, DescriptionCatalog.Default(), managed, trackSources: true);
+            analysis = DrawingAnalyzer.AnalyzeLegend(db, tr, definition, probe, managed, trackSources: true);
         }
         var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         while (true)
@@ -67,7 +66,7 @@ public partial class Commands
             if (legendRow && candidates.Count > 0)
             {
                 excluded.UnionWith(candidates.SelectMany(e => e.ExclusionKeys));
-                ed.WriteMessage($"\nLegendaregel uitgesloten ({candidates.Count} bronregel(s)).");
+                ed.WriteMessage(candidates.Count == 1 ? "\nLegendaregel uitgesloten." : $"\n{candidates.Count} bronregels uitgesloten.");
                 continue;
             }
             if (candidates.Count == 0) { ed.WriteMessage("\nDit object hoort niet bij een opgenomen legendaregel."); continue; }

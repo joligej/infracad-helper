@@ -96,13 +96,20 @@ internal static class ManagedLegendExamples
             entry.CapturedSampleScale = previous?.Scale ?? entry.SampleScale;
             string sample = entry.SampleBlock;
             if (definition.Settings.ExampleOverrides.TryGetValue(LegendOrder.Key(entry), out var chosen)) sample = chosen;
+            var expected = entry.SourceDisplay;
+            if (sample.Length == 0 && previous is { Manual: false, ExampleMode: ExampleMode.FollowSource,
+                SampleBlock.Length: > 0, SourceDisplay.Count: 1 } && LegendComposition.IsSourceLine(entry))
+            {
+                sample = previous.SampleBlock;
+                expected = previous.SourceDisplay;
+            }
             if (sample.Length > 0)
             {
                 entry.ExampleDisplay = ReadBlock(db, tr, sample);
-                var difference = ExampleDisplay.Difference(entry.SourceDisplay, entry.ExampleDisplay);
-                if (entry.SourceDisplay.Count > 0 && difference.Length > 0)
+                var difference = ExampleDisplay.Difference(expected, entry.ExampleDisplay);
+                if (expected.Count > 0 && difference.Length > 0)
                     entry.SourceNotice += " " + (entry.ExampleMode == ExampleMode.Fixed ? "Vast voorbeeld wijkt af van de bron: " : "Bronvolgend voorbeeld wijkt af: ") + difference + ".";
-                else if (entry.SourceDisplay.Count == 0 && entry.Sources.Count > 0)
+                else if (expected.Count == 0 && entry.Sources.Count > 0)
                     entry.SourceNotice += " De gekoppelde bronweergave kon niet worden gecontroleerd.";
             }
             else entry.ExampleDisplay = entry.SourceDisplay;

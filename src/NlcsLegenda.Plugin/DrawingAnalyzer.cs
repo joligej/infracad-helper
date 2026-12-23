@@ -6,11 +6,14 @@ namespace NlcsLegenda.Plugin;
 
 public sealed class AnalysisResult
 {
+    internal IReadOnlyList<LegendEntry> Omitted { get; init; } = Array.Empty<LegendEntry>();
     internal string SourceStamp { get; init; } = "";
+    internal IReadOnlyList<LegendChange> SelectionNotes { get; set; } = Array.Empty<LegendChange>();
     public IReadOnlySet<string> SuppressedSourceIds { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<LegendChange> Coverage { get; init; } = Array.Empty<LegendChange>();
     public AnalysisResult WithEntries(IReadOnlyList<LegendEntry> entries) => new() {
-        SourceStamp = SourceStamp, SuppressedSourceIds = SuppressedSourceIds, Coverage = Coverage, Entries = entries, EntryObjects = EntryObjects, HatchSamples = HatchSamples, SymbolSamples = SymbolSamples,
+        SelectionNotes = SelectionNotes,
+        Omitted = Omitted, SourceStamp = SourceStamp, SuppressedSourceIds = SuppressedSourceIds, Coverage = Coverage, Entries = entries, EntryObjects = EntryObjects, HatchSamples = HatchSamples, SymbolSamples = SymbolSamples,
         LayerStyles = LayerStyles, UsedNlcsLayerCount = UsedNlcsLayerCount, UsedCustomLayerCount = UsedCustomLayerCount,
         DescribedLayerCount = DescribedLayerCount, AttrDescribedLayerCount = AttrDescribedLayerCount, ExcludedNlcsLayerCount = ExcludedNlcsLayerCount };
 
@@ -71,6 +74,7 @@ public static partial class DrawingAnalyzer
 {
     private sealed class Collector
     {
+        public IReadOnlyDictionary<ObjectId, LegendSource>? Saved;
         public readonly Dictionary<string, string> DrawingIds = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<(string Layer, string Kind, string Reason), int> Skipped = new();
         public bool TrackSuppressedContents;
@@ -165,11 +169,13 @@ public static partial class DrawingAnalyzer
         IReadOnlyCollection<ObjectId>? selection = null,
         DescriptionCatalog? catalog = null,
         IReadOnlyCollection<ObjectId>? excludedIds = null,
-        Action<double, double>? reportTimings = null, bool trackSources = false, bool trackSuppressedContents = false)
+        Action<double, double>? reportTimings = null, bool trackSources = false, bool trackSuppressedContents = false,
+        IReadOnlyDictionary<ObjectId, LegendSource>? saved = null)
     {
         var timer = reportTimings is null ? null : System.Diagnostics.Stopwatch.StartNew();
         using var klic = new KlicSourceMetadata(settings.Klic, db, tr);
         var c = new Collector { Klic = klic, ChoiceIndex = new(settings.RowChoices), TrackSources = trackSources, TrackSuppressedContents = trackSuppressedContents, KlicGroupFields = settings.KlicGroupFields().ToArray() };
+        c.Saved = saved;
         c.Exclusions = settings.SourceRows.Where(r => settings.IsEntryExcluded(r.SelectionKey)).SelectMany(r => r.Sources)
             .SelectMany(s => s.IdentityKeys.Select(id => (id, s.Status, s.Type))).ToHashSet();
         c.Layers = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
@@ -289,14 +295,16 @@ public static partial class DrawingAnalyzer
                 if (c.SymbolSamples.TryGetValue(name, out var symbol))
                 {
                     details.Add($"{LayerNaming.LocalName(symbol.BlockName)}; grootte {symbol.Transform.XAxis.Length:0.###}; hoek {Math.Atan2(symbol.Transform.XAxis.Y, symbol.Transform.XAxis.X) * 180 / Math.PI:0.#}°");
-                    if (symbol.AttributeIdentity.Length > 0) details.Add("Attribuuttekst verschilt: optie Attribuutteksten samenvoegen");
+                    if (symbol.GenericParcelNumber) details.Add("Perceelnummers en secties delen één voorbeeld.");
+                    else if (symbol.AttributeIdentity.Length > 0) details.Add("Attribuuttekst verschilt: optie Attribuutteksten samenvoegen");
                 }
                 if (c.Styles.TryGetValue(name, out var display)) details.Add($"{display.Color}; {LayerNaming.LocalName(display.Linetype)}; lijnschaal {display.LinetypeScale:0.###}; {display.LineWeight}; transparantie {(display.Transparency.Method == Autodesk.AutoCAD.Colors.TransparencyMethod.ByAlpha ? (100 - display.Transparency.Alpha * 100 / 255) + "%" : display.Transparency.Method == Autodesk.AutoCAD.Colors.TransparencyMethod.ByBlock ? "volgens blok" : "volgens laag")}");
             }
             entry.VariantDetails = string.Join(Environment.NewLine, details.Distinct());
-            entry.SampleIdentity = string.Join(";", entry.SourceRenderLayers.Where(c.Styles.ContainsKey).Select(name =>
+            entry.SourceVariants = entry.SourceRenderLayers.Where(c.Styles.ContainsKey).Select(name =>
                 SampleSignature(c.Styles[name], c.Hatches.GetValueOrDefault(name), c.SymbolSamples.GetValueOrDefault(name)))
-                .Distinct().OrderBy(value => value, StringComparer.Ordinal));
+                .Distinct().OrderBy(value => value, StringComparer.Ordinal).ToArray();
+            entry.SampleIdentity = string.Join(";", entry.SourceVariants);
             entry.SourceAppearance = entry.SampleIdentity;
             entry.SourceDisplay = entry.SourceRenderLayers.Where(c.Styles.ContainsKey).SelectMany(name => c.SymbolSamples.TryGetValue(name, out var sourceSymbol) && (sourceSymbol.FileDisplay is not null || !sourceSymbol.ReferenceId.IsNull)
                 ? sourceSymbol.FileDisplay ?? ManagedLegendExamples.Read(db, tr, new[] { sourceSymbol.ReferenceId }, sourceSymbol.InsertionStyle, sourceSymbol.InsertionLayerStyle, sourceSymbol.SourceViewportId)
@@ -327,7 +335,7 @@ public static partial class DrawingAnalyzer
         }
         return new AnalysisResult
         {
-            SourceStamp = stamp, SuppressedSourceIds = c.Suppressed,
+            Omitted = omitted, SourceStamp = stamp, SuppressedSourceIds = c.Suppressed,
             Coverage = c.Unmapped.Select(p => new LegendChange("Niet gekoppeld", p.Key.Layer, $"{p.Value} zichtbare objecten ({p.Key.Type}); koppel via Eigen lagen of neem een eigen regel over."))
                 .Concat(c.Skipped.Select(p => new LegendChange("Niet opgenomen", p.Key.Layer, $"{p.Value} objecten ({p.Key.Kind}): {p.Key.Reason}.")))
                 .Concat(omitted.Select(e => new LegendChange("Uitgesloten", e.Description, LegendUpdatePlan.Describe(e) + "; opgeslagen keuze in Samenstellen of Overzicht."))).ToArray(),
@@ -356,7 +364,7 @@ public static partial class DrawingAnalyzer
 
         var btr = (BlockTableRecord)tr.GetObject(btrId, OpenMode.ForRead);
         foreach (ObjectId id in btr)
-            if (tr.GetObject(id, OpenMode.ForRead) is Entity ent)
+            if ((c.Saved is null || c.Saved.ContainsKey(id)) && tr.GetObject(id, OpenMode.ForRead) is Entity ent)
                 Process(ent, tr, c, settings, path, depth, transform, sourceXref, inheritedStyle, inheritedLayerStyle, orientation);
 
         path.Remove(btrId);
@@ -467,6 +475,7 @@ public static partial class DrawingAnalyzer
         if (!settings.IsDrawTypeIncluded(actualType))
         { c.Skip(ent, tr, sourceXref, "objectsoort staat uit in Bronnen en inhoud"); return; }
         var sourceInfo = SourceInfo(ent, tr, sourceXref, actualType, parsed.Status, c.DrawingIds.GetValueOrDefault(sourceXref) ?? (sourceXref.Length == 0 ? ent.Database.FingerprintGuid.ToString() : ""));
+        if (c.Saved is not null && (!c.Saved.TryGetValue(ent.ObjectId, out var saved) || !saved.SameObject(sourceInfo))) return;
         var choices = c.ChoiceIndex.Find(new[] { sourceInfo });
         if (settings.ExplainExclusion(parsed, choices.LastOrDefault(choice => choice.Excluded.HasValue)?.Excluded == false) is { } exclusion)
         { c.ExcludedNlcs.Add(parsed.LocalName); c.Skip(ent, tr, sourceXref, exclusion); return; }
@@ -482,6 +491,7 @@ public static partial class DrawingAnalyzer
             hatch.BackgroundColor = ResolveColor(hatch.BackgroundColor!, parentStyle, layerStyle);
             hatch.Transparency = style.Transparency;
         }
+        var chosenExample = choices.LastOrDefault(choice => choice.Example is not null || choice.AutomaticExample);
         SymbolSample? symbol = null;
         if (ent is BlockReference br && parsed.DrawType == NlcsDrawType.Symbool)
         {
@@ -509,9 +519,16 @@ public static partial class DrawingAnalyzer
                 }
             }
             var symbolOrientation = orientation.Nested(br, tr);
+            bool omitNumber = settings.GenericManholes && SymbolDescription.IsManhole(blockName, parsed.Element);
+            bool parcel = SymbolDescription.IsParcelNumber(blockName) && chosenExample?.Example != "";
             symbol = new SymbolSample(blockName, identity, SymbolTransform.From(transform * br.BlockTransform))
-            { OriginalOrientation = symbolOrientation.KeepSource ? null : symbolOrientation.Transform, PlacementTransforms = symbolOrientation.PlacementTransforms, ReferenceId = br.ObjectId, ViewIdentity = c.Viewport?.Id ?? ObjectId.Null, SourceViewportId = c.Viewport?.Appearance == true ? c.Viewport.Id : ObjectId.Null, FrozenLayers = c.Viewport?.FrozenLayers ?? EmptyObjectIds, SourceXref = sourceXref, NormalizedDefinitionIdentity = normalized, AttributeIdentity = AttributeIdentity(br, tr, style, layerStyle, settings.IncludeInvisibleLayers, settings.GenericManholes && SymbolDescription.IsManhole(blockName, parsed.Element), c.Viewport),
-                OmitManholeNumber = settings.GenericManholes && SymbolDescription.IsManhole(blockName, parsed.Element),
+            {
+                OriginalOrientation = symbolOrientation.KeepSource ? null : symbolOrientation.Transform,
+                PlacementTransforms = symbolOrientation.PlacementTransforms, ReferenceId = br.ObjectId,
+                ViewIdentity = c.Viewport?.Id ?? ObjectId.Null, SourceViewportId = c.Viewport?.Appearance == true ? c.Viewport.Id : ObjectId.Null,
+                FrozenLayers = c.Viewport?.FrozenLayers ?? EmptyObjectIds, SourceXref = sourceXref, NormalizedDefinitionIdentity = normalized,
+                AttributeIdentity = AttributeIdentity(br, tr, style, layerStyle, settings.IncludeInvisibleLayers, omitNumber, parcel, c.Viewport),
+                OmitManholeNumber = omitNumber, GenericParcelNumber = parcel,
                 Variant = SymbolDescription.Variant(blockName) is { Length: > 0 } treeClass ? treeClass
                     : settings.GenericManholes ? SymbolDescription.ManholeKind(blockName, parsed.Element) : "",
                 InsertionStyle = style, InsertionLayerStyle = layerStyle, SourceScale = parsed.Scale, TargetScale = settings.Scale };
@@ -531,7 +548,6 @@ public static partial class DrawingAnalyzer
         c.CurrentSources[sourceInfo.Id] = sourceInfo;
         bool excluded = choices.LastOrDefault(choice => choice.Excluded.HasValue)?.Excluded ?? sourceInfo.IdentityKeys.Any(id => c.Exclusions.Contains((id, parsed.Status, actualType)));
         string descriptionChoice = choices.LastOrDefault(choice => choice.Description is { Length: > 0 })?.Description ?? "";
-        var chosenExample = choices.LastOrDefault(choice => choice.Example is not null || choice.AutomaticExample);
         string exampleChoice = chosenExample?.AutomaticExample == true ? ""
             : chosenExample?.Example == "" ? "uit tekening" : chosenExample?.Example ?? "";
         string choiceId = excluded || descriptionChoice.Length > 0 || exampleChoice.Length > 0
