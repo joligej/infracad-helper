@@ -11,6 +11,8 @@ internal sealed class OverviewLegend
     public required LegendSettings Settings { get; init; }
     public required IReadOnlyList<LegendEntry> Entries { get; set; }
     public IReadOnlyList<LegendEntry> SourceCandidates { get; set; } = Array.Empty<LegendEntry>();
+    public bool ObjectSelection { get; set; }
+    public bool CanReplaceSelection { get; set; }
     public bool Changed { get; set; }
     public bool NeedsAnalysis { get; set; }
     public override string ToString() => Name;
@@ -112,7 +114,12 @@ internal sealed class OverviewDialog : LegendDialog
         _filter.TextChanged += (_, _) => { if (!_loading) FillGrid(0); };
         _field.SelectedIndexChanged += (_, _) => { if (!_loading) FillGrid(0); };
         _issuesOnly.CheckedChanged += (_, _) => { if (!_loading) FillGrid(0); };
-        _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) ShowKlicDetails(); };
+        _grid.CellDoubleClick += (_, e) =>
+        {
+            if (e.RowIndex < 0) return;
+            if (_visible[e.RowIndex].Retained) MatchSource();
+            else ShowKlicDetails();
+        };
         AddMoveEntry("Naar boven", -1);
         AddMoveEntry("Naar beneden", 1);
         AddMoveEntry("Naar begin", int.MinValue);
@@ -239,8 +246,8 @@ internal sealed class OverviewDialog : LegendDialog
         }
         _grid.Rows.AddRange(rows.ToArray());
         _summary.Text = $"{_visible.Count} van {_entries.Count} regels · voorkeursbron: {KlicFields.SourceLabel(Current.Settings.Klic.PreferredSource)}. "
-            + (Current.Id.Length == 0 ? "Voorbeeld; instellingen worden niet opgeslagen." : "Wijzigingen gelden alleen voor deze legenda.")
-            + (_filter.Text.Length > 0 || _issuesOnly.Checked ? " Filter geldt voor deze lijst en export; wis het filter om regels te verplaatsen." : "");
+            + (Current.Id.Length == 0 ? "Dit voorbeeld wordt niet opgeslagen." : "Wijzigingen gelden alleen voor deze legenda.")
+            + (_filter.Text.Length > 0 || _issuesOnly.Checked ? " De export volgt het filter. Wis het filter om regels te verplaatsen." : "");
         if (_analysisError is not null) _summary.Text = _analysisError;
         if (_grid.Rows.Count > 0) _grid.CurrentCell = _grid.Rows[Math.Clamp(selected, 0, _grid.Rows.Count - 1)].Cells[1];
     }
@@ -250,9 +257,12 @@ internal sealed class OverviewDialog : LegendDialog
         if (_rowValues.TryGetValue(entry, out var cached)) return cached;
         var issues = LayerMetric.MergeIssues(KlicSummary.Issues(entry.KlicObjects), entry.Metric.AreaIssue) ?? string.Empty;
         if (entry.SourceNotice.Length > 0) issues += " " + entry.SourceNotice;
+        bool saved = entry.Retained && entry.Sources.Count > 0;
+        var types = saved ? entry.Sources.Select(s => s.Type).Distinct() : entry.LayersByType.Keys;
+        var layers = saved ? entry.Sources.Select(s => s.Layer) : entry.SourceLayers.Select(s => s.SourceLayerName);
         var values = new List<string> { entry.CustomStatusName ?? Current.Settings.StatusLabel(entry.Status), entry.DisplayDescription, (entry.ExampleMode == ExampleMode.Fixed ? "Vast voorbeeld" : "Bron volgen") + (entry.AppearanceLabel.Length > 0 ? " · " + entry.AppearanceLabel : ""), entry.VariantDetails, string.Join(", ", entry.Netbeheerders),
-                string.Join(", ", entry.LayersByType.Keys), entry.QuantityText(Current.Settings.QuantityDecimals, Current.Settings.UnitArea, Current.Settings.UnitLength, Current.Settings.UnitCount),
-                string.Join(Environment.NewLine, entry.SourceLayers.Select(s => s.SourceLayerName).Distinct()), string.Join(", ", entry.MergedMembers) };
+                string.Join(", ", types), entry.QuantityText(Current.Settings.QuantityDecimals, Current.Settings.UnitArea, Current.Settings.UnitLength, Current.Settings.UnitCount),
+                string.Join(Environment.NewLine, layers.Distinct()), string.Join(", ", entry.MergedMembers) };
         values.AddRange(Current.Settings.Klic.Columns.Select(k => KlicSummary.Field(entry.KlicObjects, k)));
         values.Add(issues);
         var result = values.ToArray();
@@ -311,34 +321,40 @@ internal sealed class OverviewDialog : LegendDialog
         ChangeMerges(() => Current.Settings.ManualMergeGroups.RemoveAll(g => ids.Contains(g.Id)));
     }
 
-    private void ChangeMerges(Action change)
+    private void ChangeMerges(Action change, Func<IReadOnlyList<LegendEntry>, bool>? linked = null)
     {
         var previous = Current.Settings.Clone();
+        var candidates = Current.SourceCandidates;
         try
         {
             change();
-            Current.Entries = _analyze!(Current);
+            var entries = _analyze!(Current);
+            if (linked is not null && !linked(entries))
+                throw new InvalidOperationException("De gekozen bron levert geen eenduidige regel op binnen deze selectie. De vorige koppeling blijft staan.");
+            Current.Entries = entries;
             Current.Changed = true;
             LoadEntries();
         }
         catch (Exception ex) when (!ExceptionSafety.IsFatal(ex))
         {
             Current.Settings.CopyFrom(previous);
-            MessageBox.Show(this, ex.Message, "Samenvoegen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Current.SourceCandidates = candidates;
+            MessageBox.Show(this, ex.Message, linked is null ? "Overzicht" : "Bron koppelen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
     private void MatchSource()
     {
-        if (Current.Id.Length == 0 || _grid.CurrentRow is not { } row) return;
+        if (Current.Id.Length == 0 || _analyze is null || _grid.CurrentRow is not { } row) return;
         var previous = _visible[row.Index];
-        try { if (_sourceCandidates is not null) Current.SourceCandidates = _sourceCandidates(Current); }
-        catch (Exception ex) when (!ExceptionSafety.IsFatal(ex)) { MessageBox.Show(this, ex.Message, "Bronnen", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-        using var dialog = new SourceMatchDialog(previous, Current.SourceCandidates.Concat(_entries).Distinct().Where(e => e != previous),
-            _showExample is null ? null : (form, entry) => _showExample(form, Current, entry));
+        bool own = previous.IsManual && !previous.Retained;
+        bool expand = _sourceCandidates is not null && (own || Current.CanReplaceSelection);
+        using var dialog = new SourceMatchDialog(previous, Current.SourceCandidates,
+            _showExample is null ? null : (form, entry) => _showExample(form, Current, entry),
+            expand ? () => _sourceCandidates!(Current) : null, Current.ObjectSelection);
         if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Selected is not { } source) return;
         ChangeMerges(() => {
-            if (previous.IsManual && !previous.Retained)
+            if (own)
             {
                 var manual = Current.Settings.ManualEntries.Single(m => m.ToLegendEntry().Element == previous.Element);
                 if (_linkSource is null) throw new InvalidOperationException("Gebruik Gekoppeld voorbeeld om deze eigen regel aan een bronobject te koppelen.");
@@ -347,7 +363,10 @@ internal sealed class OverviewDialog : LegendDialog
                 return;
             }
             LegendContinuity.LinkRow(Current.Settings, previous, source, dialog.KeepExample);
-        });
+        }, entries => own ? entries.Any(e => e.Element == previous.Element)
+            : entries.Any(e => !e.Retained && !e.IsManual && e.Status == previous.Status
+                && (previous.ApprovedRowId.Length == 0 || e.ApprovedRowId == previous.ApprovedRowId)
+                && LegendContinuity.Related(e.Sources, source.Sources)));
     }
 
     private void EditRow()

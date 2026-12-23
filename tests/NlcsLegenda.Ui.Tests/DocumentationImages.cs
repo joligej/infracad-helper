@@ -39,7 +39,7 @@ internal static class DocumentationImages
         var checks = entries.Select(e => new EntryCheckItem(LegendSettings.EntryKey(e), e.Description,
             e.Status.DisplayName(), string.Join(" ", e.SourceLayers.Select(s => s.SourceLayerName)))).ToArray();
         using (var form = new XrefInclusionDialog(new[] { "KLIC", "ONDERGROND", "SIT-NW-WEGEN", "SIT-NW-RIOOL" },
-            new LegendSettings { IncludeXrefLayers = true, XrefInclusion = new() { ["SIT-NW-RIOOL"] = false } }))
+            new LegendSettings { IncludeXrefLayers = true, XrefInclusion = new() { ["KLIC"] = true, ["SIT-NW-RIOOL"] = false } }))
             Capture(form, directory, "xrefs.png", new Size(540, 340));
         using (var form = new LegendManageDialog(checks, new LegendSettings(), new[] {
             new ManualEntry { Layer = "PROJECT_GRENS", Description = "Werkgrens", Type = NlcsDrawType.Geometrie } }, allowPicking: true))
@@ -52,6 +52,8 @@ internal static class DocumentationImages
             new LegendChange("Voorbeeld gewijzigd", "Waterleiding", "Bestaand · Geometrie · kleur 5 · KLIC|B-WE-KL-WATER-G"),
             new LegendChange("Bewaard", "Eigen hoogte (m NAP)", "Het vorige voorbeeld blijft staan omdat de bron ontbreekt of uitstaat.") }))
             Capture(form, directory, "bijwerken.png", new Size(900, 480));
+        using (var form = new LegendListDialog(Program.ExampleLegends(), Program.SourceName))
+            Capture(form, directory, "legendas.png", new Size(800, 390));
         using (var form = new CompositionDialog(new LegendDefinition { Name = "Inrichting – demonstratie", CompositionLocked = true,
             Rows = entries.Take(8).Select(e => new SavedLegendRow { Description = e.Description }).ToList() }, entries.Skip(8).ToArray()))
             Capture(form, directory, "vaste-samenstelling.png", new Size(880, 420));

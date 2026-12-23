@@ -335,6 +335,12 @@ public static class LegendGrouping
             if (projectMatched) { source = DescriptionSource.Catalogus; return projectText; }
         }
 
+        if (SymbolDescription.IsParcelNumber(blockName)
+            && descriptionSourceOf?.Invoke(representative.EffectiveRenderLayerName) != DescriptionSource.EigenKoppeling)
+        {
+            source = DescriptionSource.Bloknaam;
+            return "Perceelnummer";
+        }
         if ((SymbolDescription.Variant(blockName).Length > 0 || settings.GenericManholes && blockName is not null && SymbolDescription.IsManhole(blockName, representative.Element))
             && SymbolDescription.Describe(blockName, representative) is { } semanticText)
         {

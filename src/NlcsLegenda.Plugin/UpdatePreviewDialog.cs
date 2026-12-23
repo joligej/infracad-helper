@@ -39,6 +39,7 @@ internal sealed class UpdatePreviewDialog : LegendDialog
 
         ClientSize = new Size(950, 580);
         MinimumSize = new Size(540, 330);
+        Padding = new Padding(9, 6, 9, 0);
         var grid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
             AllowUserToDeleteRows = false, RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
@@ -62,28 +63,44 @@ internal sealed class UpdatePreviewDialog : LegendDialog
             e.Value = WrapLabel(value, grid.Font, width);
             e.FormattingApplied = true;
         };
-        foreach (var change in changes) grid.Rows.Add(change.Change, change.Description, change.Details);
-        grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
-        var summary = new Label { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
-        if (storage)
+        grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCells;
+        var filters = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Padding = new Padding(0, 0, 0, 5) };
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 39));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 61));
+        var category = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Toon in lijst" };
+        var search = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Zoek in de lijst",
+            PlaceholderText = storage ? "Zoek een legenda, bronbestand of laag" : "Zoek op regel, bron of reden" };
+        filters.Controls.Add(category, 0, 0);
+        filters.Controls.Add(search, 1, 0);
+
+        var groups = changes.GroupBy(c => c.Change).OrderBy(g => g.Key).ToArray();
+        category.Items.Add($"Alles ({changes.Count})");
+        foreach (var group in groups) category.Items.Add($"{group.Key} ({group.Count()})");
+        category.SelectedIndex = 0;
+        var summary = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
+        void Filter()
         {
-            int legends = changes.Count(c => c.Change == "Legenda");
-            int sources = changes.Count(c => c.Change == "Bron");
-            summary.Text = (legends == 1 ? "1 legenda" : $"{legends} legenda’s") + " · " +
-                (sources == 1 ? "1 bron" : $"{sources} bronnen");
+            string query = search.Text.Trim();
+            IEnumerable<LegendChange> items = category.SelectedIndex > 0 ? groups[category.SelectedIndex - 1] : changes;
+            if (query.Length > 0) items = items.Where(c => LayerSearch.Matches($"{c.Change} {c.Description} {c.Details}", query));
+            grid.Rows.Clear();
+            var rows = items.Select(c =>
+            {
+                var row = new DataGridViewRow();
+                row.CreateCells(grid, c.Change, c.Description, c.Details);
+                return row;
+            }).ToArray();
+            if (rows.Length > 0) grid.Rows.AddRange(rows);
+            summary.Text = rows.Length == 0 ? "Geen resultaten" : $"{rows.Length} van {changes.Count} zichtbaar";
+            if (!inspectionOnly && rows.Length < changes.Count) summary.Text += ". Het filter geldt alleen voor deze lijst.";
         }
-        else summary.Text = string.Join(" · ", changes.GroupBy(c => c.Change).Select(g => $"{g.Count()} {g.Key.ToLowerInvariant()}"));
-        summary.MaximumSize = new Size(ClientSize.Width, 0);
-        ClientSizeChanged += (_, _) => summary.MaximumSize = new Size(ClientSize.Width, 0);
-        var search = new TextBox { Dock = DockStyle.Top, PlaceholderText = storage
-            ? "Zoek een legenda, bronbestand of laag" : "Zoek omschrijving, bronlaag, objectsoort of reden" };
-        search.TextChanged += (_, _) =>
-        {
-            grid.CurrentCell = null;
-            foreach (DataGridViewRow row in grid.Rows)
-                row.Visible = LayerSearch.Matches(string.Join(" ", row.Cells.Cast<DataGridViewCell>().Select(c => c.Value?.ToString())), search.Text);
-        };
-        Controls.Add(grid); Controls.Add(search); Controls.Add(summary); Controls.Add(buttons);
+        category.SelectedIndexChanged += (_, _) => Filter();
+        search.TextChanged += (_, _) => Filter();
+        Controls.Add(grid);
+        Controls.Add(filters);
+        Controls.Add(summary);
+        Controls.Add(buttons);
+        Filter();
     }
 
     // lange laagnamen en paden alleen voor weergave afbreken

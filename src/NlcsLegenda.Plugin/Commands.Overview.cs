@@ -57,7 +57,9 @@ public partial class Commands
             var registry = LegendStore.Load(doc.Database, tr);
             var excluded = LegendManagement.CollectManagedIds(doc.Database, tr, registry);
             var analysis = DrawingAnalyzer.Analyze(doc.Database, tr, settings, excludedIds: excluded);
-            var current = analysis.Entries.FirstOrDefault(e => LegendOrder.Key(e) == LegendOrder.Key(entry)) ?? entry;
+            string key = LegendOrder.Key(entry);
+            var current = entry.IsManual ? entry : analysis.Entries.FirstOrDefault(e => LegendOrder.Key(e) == key
+                && (entry.Sources.Count == 0 || LegendContinuity.Related(e.Sources, entry.Sources))) ?? entry;
             var block = LegendBuilder.BuildBlock(doc.Database, tr, analysis.WithEntries(new[] { current }), settings, out _, out var issues);
             if (issues.Count > 0) throw new InvalidOperationException(issues[0].Reason);
             var space = (BlockTableRecord)tr.GetObject(doc.Database.CurrentSpaceId, OpenMode.ForWrite);
@@ -72,7 +74,7 @@ public partial class Commands
             view.Width = Math.Max(.1, bounds.MaxPoint.X - bounds.MinPoint.X) * 1.2;
             view.Height = Math.Max(.1, bounds.MaxPoint.Y - bounds.MinPoint.Y) * 1.5;
             editor.SetCurrentView(view); editor.Regen(); AcApp.UpdateScreen();
-            editor.GetString("\nVoorbeeld bekijken; druk Enter om terug te gaan: ");
+            editor.GetString("\nDruk op Enter om terug te gaan: ");
         }
         finally
         {
@@ -100,7 +102,9 @@ public partial class Commands
     {
         using var tr = db.TransactionManager.StartTransaction();
         var registry = LegendStore.Load(db, tr);
-        var settings = item.Settings.Clone(); settings.ManualEntries.Clear(); settings.BlankEntries.Clear(); settings.SetAllXrefs(true);
+        var settings = item.Settings.Clone();
+        settings.ManualEntries.Clear();
+        settings.BlankEntries.Clear();
         var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
         return DrawingAnalyzer.Analyze(db, tr, settings, excludedIds: excluded).Entries;
     }
@@ -112,8 +116,8 @@ public partial class Commands
         var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
         var definition = LegendManagement.ActiveRegistry(db, tr, registry).FindById(item.Id);
         if (item.Id.Length > 0 && definition is null) throw new InvalidOperationException("Deze legenda is niet meer aanwezig.");
-        var selected = LegendManagement.SourceSelection(db, definition, item.Settings, excluded, out _);
-        var result = DrawingAnalyzer.Analyze(db, tr, item.Settings, selected, DescriptionCatalog.Default(), excluded, trackSuppressedContents: definition is not null && item.Settings.RetainMissingRows);
+        var result = DrawingAnalyzer.AnalyzeLegend(db, tr, definition, item.Settings, excluded,
+            trackSuppressedContents: definition is not null && item.Settings.RetainMissingRows);
         if (definition is not null)
         {
             definition.Settings = item.Settings;
@@ -122,9 +126,12 @@ public partial class Commands
                 LegendRowSamples.Seed(db, tr, definition, result);
                 LegendStore.Save(db, tr, registry);
             }
+            item.ObjectSelection = definition.Scope == LegendScope.Selection && item.Settings.SourceFiles.Count == 0
+                && item.Settings.SourceViewportHandles.Count == 0;
+            item.CanReplaceSelection = item.ObjectSelection && definition.CompositionLocked && definition.SourceHandles.Count == 0;
+            item.SourceCandidates = result.Entries;
             result = ManagedLegendExamples.Prepare(db, tr, definition, result);
             result = LegendRowSamples.Retain(result, definition, refresh: true);
-            item.SourceCandidates = result.Entries;
             var composition = LegendComposition.Apply(definition, result.Entries, refresh: true);
             result = result.WithEntries(composition.Entries);
         }

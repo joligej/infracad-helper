@@ -114,8 +114,11 @@ public partial class Commands
         var result = DrawingAnalyzer.Analyze(db, tr, settings);
         if (result.UsedCustomLayerCount != 1) throw new InvalidOperationException("Een eigen bronlaag wordt meerdere keren als laag geteld.");
         var rows = result.Entries.Where(e => e.Element == "MIXED").ToList();
-        if (rows.Count != 1 || rows[0].GeometryLayer is null || rows[0].SymbolLayer is null || Math.Abs(rows[0].Metric.Length - 9) > 1e-8 || rows[0].Metric.Count != 2)
-            throw new InvalidOperationException("Lijn of symbool is uit de gecombineerde regel verdwenen.");
+        var geometry = rows.Single(e => e.GeometryLayer is not null);
+        var symbol = rows.Single(e => e.SymbolLayer is not null);
+        if (rows.Count != 2 || geometry == symbol || Math.Abs(geometry.Metric.Length - 9) > 1e-8
+            || geometry.Metric.Count != 1 || symbol.Metric.Count != 1)
+            throw new InvalidOperationException("Verwacht een lijn van 9 m en een afzonderlijk symbool op dezelfde laag.");
         LegendBuilder.BuildBlock(db, tr, result, settings, out _, out _);
     }
 
@@ -439,9 +442,11 @@ public partial class Commands
         hatch.EvaluateHatch(true);
         for (int i = 0; i < 3; i++)
         {
-            var entry = DrawingAnalyzer.Analyze(db, tr, new LegendSettings()).Entries.Single(e => e.Element == "REVIEWAREA");
-            if (Math.Abs(entry.Metric.Area - 25) > 1e-8 || Math.Abs(entry.Metric.Length - 20) > 1e-8)
-                throw new InvalidOperationException($"Contour en arcering: {entry.Metric.Area} m2 / {entry.Metric.Length} m; verwacht 25 / 20.");
+            var rows = DrawingAnalyzer.Analyze(db, tr, new LegendSettings()).Entries.Where(e => e.Element == "REVIEWAREA").ToList();
+            var line = rows.Single(e => e.GeometryLayer is not null);
+            var fill = rows.Single(e => e.HatchLayer is not null);
+            if (rows.Count != 2 || line == fill || Math.Abs(fill.Metric.Area - 25) > 1e-8 || Math.Abs(line.Metric.Length - 20) > 1e-8)
+                throw new InvalidOperationException($"Verwacht aparte regels voor 25 m² arcering en 20 m contour. Gevonden: {fill.Metric.Area} m² en {line.Metric.Length} m.");
             if (hatch.NumberOfLoops != 1 || Math.Abs(hatch.Area - 25) > 1e-8 || outline.NumberOfVertices != 4)
                 throw new InvalidOperationException("Analyseren heeft nog niet opgeslagen brongeometrie gewijzigd.");
         }

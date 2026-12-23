@@ -105,6 +105,12 @@ internal sealed record SourceFile(string Path, string Version, long Handle)
             }
         }
 
+        Remap(legend, settings, map);
+    }
+
+    internal static void Remap(LegendDefinition legend, LegendSettings settings, IReadOnlyDictionary<LegendSource, LegendSource> map)
+    {
+        if (map.Count == 0) return;
         foreach (var list in legend.Rows.Concat(legend.ApprovedRows).Select(r => r.Sources)
             .Concat(settings.SourceRows.Concat(settings.FinalSourceRows).Select(r => r.Sources))
             .Concat(settings.RowChoices.Select(c => c.Sources))

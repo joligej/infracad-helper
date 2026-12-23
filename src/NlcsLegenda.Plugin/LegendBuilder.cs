@@ -102,7 +102,7 @@ public static partial class LegendBuilder
                 }
                 if (chosen && example is null) throw new InvalidOperationException($"Het gekozen voorbeeld voor '{entry.Description}' ontbreekt.");
                 if (example is null) continue;
-                if (!chosen && !ExampleColorsMatch(tr, exampleId, entry, analysis)) continue;
+                if (!chosen && !ExampleMatchesSource(tr, exampleId, entry, analysis)) continue;
                 using var reference = new BlockReference(Point3d.Origin, exampleId)
                 { ScaleFactors = new Scale3d(s.RenderScale / example.Scale), Layer = "0" };
                 AppendEntity(btr, reference); tr.AddNewlyCreatedDBObject(reference, true);
@@ -357,8 +357,9 @@ public static partial class LegendBuilder
         return (barBottom, left + barWidth);
     }
 
-    private static bool ExampleColorsMatch(Transaction tr, ObjectId blockId, LegendEntry entry, AnalysisResult analysis)
+    private static bool ExampleMatchesSource(Transaction tr, ObjectId blockId, LegendEntry entry, AnalysisResult analysis)
     {
+        var line = LegendComposition.IsSourceLine(entry) ? analysis.LayerStyles.GetValueOrDefault(entry.PrimaryLayer) : null;
         var expected = entry.LayersByType.Values.Where(analysis.LayerStyles.ContainsKey)
             .Select(k => DrawingAnalyzer.ColorSignature(analysis.LayerStyles[k].Color)).ToHashSet();
         void AddBackground(HashSet<string> colors, Color? color)
@@ -388,6 +389,10 @@ public static partial class LegendBuilder
                     }
                     else
                     {
+                        if (line is not null && (ManagedLegendExamples.Display(style) != ManagedLegendExamples.Display(line)
+                            || Math.Abs(style.PolylineWidth - line.PolylineWidth) > 1e-9
+                            || line.LinetypeIdentity != "Continuous" && Math.Abs(style.LinetypeScale - line.LinetypeScale) > 1e-9))
+                            return false;
                         actual.Add(DrawingAnalyzer.ColorSignature(style.Color));
                         if (entity is Hatch { IsSolidFill: false } hatch)
                             AddBackground(actual, DrawingAnalyzer.ResolveColor(hatch.BackgroundColor, parent, layer));
@@ -397,7 +402,6 @@ public static partial class LegendBuilder
             }
             finally { path.Remove(id); }
         }
-        // bronkleuren boven een automatisch gekozen bibliotheekvoorbeeld
         return Read(blockId, null, null) && actual.SetEquals(expected);
     }
 

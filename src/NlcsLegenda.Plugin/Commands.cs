@@ -178,26 +178,31 @@ public partial class Commands
                 return;
             }
 
-            if (!HostEnvironment.IsCoreConsole && !PreviewUpdate(db, target)) return;
-            int rows;
-            string note;
-            using (var tr = db.TransactionManager.StartTransaction())
-            {
-                var registry = LegendStore.Load(db, tr);
-                var def = registry.FindById(target.Id)
-                    ?? throw new InvalidOperationException("Deze legenda bestaat niet meer.");
-                BuildManagedLegend(db, tr, registry, def, out rows, out note, refresh: true);
-                LegendStore.Save(db, tr, registry);
-                tr.Commit();
-            }
-            PurgePending(db);
-            ed.WriteMessage($"\n{target.Name} bijgewerkt. Aantal regels: {rows}.");
-            if (note.Length > 0) ed.WriteMessage("\n" + note);
+            UpdateLegend(ed, db, target);
         }
         catch (Exception ex) when (!ExceptionSafety.IsFatal(ex))
         {
             ed.WriteMessage($"\nNLCSLEGENDAUPDATE fout: {ex.Message}");
         }
+    }
+
+    private static void UpdateLegend(Editor ed, Database db, LegendDefinition target)
+    {
+        if (!HostEnvironment.IsCoreConsole && !PreviewUpdate(db, target)) return;
+        int rows;
+        string note;
+        using (var tr = db.TransactionManager.StartTransaction())
+        {
+            var registry = LegendStore.Load(db, tr);
+            var def = registry.FindById(target.Id)
+                ?? throw new InvalidOperationException("Deze legenda bestaat niet meer.");
+            BuildManagedLegend(db, tr, registry, def, out rows, out note, refresh: true);
+            LegendStore.Save(db, tr, registry);
+            tr.Commit();
+        }
+        PurgePending(db);
+        ed.WriteMessage($"\n{target.Name} bijgewerkt. Aantal regels: {rows}.");
+        if (note.Length > 0) ed.WriteMessage("\n" + note);
     }
 
     private static bool AskYesNo(Editor ed, string question, bool defaultYes)

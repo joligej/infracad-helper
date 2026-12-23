@@ -106,7 +106,8 @@ public static partial class DrawingAnalyzer
     }
 
     private static string AttributeIdentity(BlockReference reference, Transaction tr,
-        LayerDisplayStyle parent, LayerDisplayStyle parentLayer, bool includeInvisible, bool omitManholeNumber = false, SourceViewport? viewport = null)
+        LayerDisplayStyle parent, LayerDisplayStyle parentLayer, bool includeInvisible, bool omitManholeNumber = false,
+        bool genericParcelNumber = false, SourceViewport? viewport = null)
     {
         var parts = new List<string>();
         var inverse = reference.BlockTransform.Inverse();
@@ -115,6 +116,8 @@ public static partial class DrawingAnalyzer
             var source = (AttributeReference)tr.GetObject(id, OpenMode.ForRead);
             if (omitManholeNumber && SymbolDescription.IsNumberAttribute(source.Tag)) continue;
             if (string.IsNullOrWhiteSpace(source.TextString) || !includeInvisible && (source.Invisible || !source.Visible)) continue;
+            string? example = genericParcelNumber ? SymbolDescription.ParcelExample(source.Tag) : null;
+            if (example == "") continue;
             using var copy = (AttributeReference)source.Clone();
             LegendBuilder.TransformPlanarSymbol(copy, inverse);
             if (viewport?.Frozen(source.LayerId) == true || !((LayerTableRecord)tr.GetObject(source.LayerId, OpenMode.ForRead)).IsPlottable) continue;
@@ -124,20 +127,31 @@ public static partial class DrawingAnalyzer
             if (multiline is not null)
             {
                 LegendBuilder.TransformPlanarSymbol(multiline, inverse);
+                if (example is not null)
+                {
+                    multiline.Contents = example;
+                    multiline.Attachment = AttachmentPoint.MiddleCenter;
+                    multiline.Location = Point3d.Origin;
+                }
                 parts.Add(source.Tag + ":" + SymbolEntitySignature(multiline, reference.Database, tr,
                     new HashSet<ObjectId>(), 0, parent, parentLayer, includeInvisible, viewport));
             }
             else
             {
-                // uitlijnpunt in plaats van verouderde positie
-                var anchor = copy.HorizontalMode == TextHorizontalMode.TextLeft && copy.VerticalMode == TextVerticalMode.TextBase
-                    ? copy.Position : copy.AlignmentPoint;
-                string position = PointSignature(anchor);
-                if (copy.HorizontalMode is TextHorizontalMode.TextAlign or TextHorizontalMode.TextFit)
-                    position += ":" + PointSignature(copy.Position);
-                parts.Add($"{source.Tag}:{source.TextString}:{position}:{PointSignature(copy.Normal)}:"
+                string position = "", alignment = "";
+                if (example is null)
+                {
+                    // uitlijnpunt in plaats van verouderde positie
+                    var anchor = copy.HorizontalMode == TextHorizontalMode.TextLeft && copy.VerticalMode == TextVerticalMode.TextBase
+                        ? copy.Position : copy.AlignmentPoint;
+                    position = PointSignature(anchor);
+                    if (copy.HorizontalMode is TextHorizontalMode.TextAlign or TextHorizontalMode.TextFit)
+                        position += ":" + PointSignature(copy.Position);
+                    alignment = $"{copy.HorizontalMode}:{copy.VerticalMode}:";
+                }
+                parts.Add($"{source.Tag}:{example ?? source.TextString}:{position}:{PointSignature(copy.Normal)}:"
                     + $"{NumberSignature(copy.Height)}:{NumberSignature(copy.Rotation)}:{NumberSignature(copy.WidthFactor)}:"
-                    + $"{NumberSignature(copy.Oblique)}:{copy.HorizontalMode}:{copy.VerticalMode}:{copy.IsMirroredInX}:{copy.IsMirroredInY}:"
+                    + $"{NumberSignature(copy.Oblique)}:{alignment}{copy.IsMirroredInX}:{copy.IsMirroredInY}:"
                     + StyleSignature(style) + ":" + TextStyleSignature(copy.TextStyleId, reference.Database, tr));
             }
         }

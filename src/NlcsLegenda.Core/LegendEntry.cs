@@ -29,6 +29,8 @@ public sealed class LegendEntry
     public IReadOnlyList<ExampleDisplay> SourceDisplay { get; set; } = Array.Empty<ExampleDisplay>();
     public IReadOnlyList<ExampleDisplay> ExampleDisplay { get; set; } = Array.Empty<ExampleDisplay>();
     public string SourceAppearance { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<string> SourceVariants { get; set; } = Array.Empty<string>();
     public string SourceNotice { get; set; } = "";
     public string VariantDetails { get; set; } = "";
     public bool ExcludedBySource { get; set; }

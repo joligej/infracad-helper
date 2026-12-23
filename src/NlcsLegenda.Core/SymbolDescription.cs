@@ -27,6 +27,16 @@ public static class SymbolDescription
     public static bool IsNumberAttribute(string tag) => new[] { "PUTNUMMER", "PUTNR", "PUT_NR", "PUT_NUMMER", "NUMMER", "PUTNAAM", "PUTID", "PUT_ID" }
         .Contains(tag, StringComparer.OrdinalIgnoreCase);
 
+    public static bool IsParcelNumber(string? block) =>
+        LayerNaming.LocalName(block).Equals("SKG-PERCEELNUMMER-SO", StringComparison.OrdinalIgnoreCase);
+
+    public static string? ParcelExample(string tag) => tag.ToUpperInvariant() switch
+    {
+        "PERCEELNUMMER" or "PERCEELNR" or "PERCEEL_NR" => "nr.",
+        "SECTIE" or "GEMEENTECODE" or "PERCEELGROOTTE" => "",
+        _ => null
+    };
+
     public static string Variant(string? block)
     {
         if (block is null || !block.Contains("BOOM", StringComparison.OrdinalIgnoreCase)) return "";

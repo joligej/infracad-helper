@@ -14,6 +14,12 @@ public partial class Commands
     private static string SourceLabel(LegendDefinition legend) =>
         legend.Settings.SourceFiles.Count switch
         {
+            0 when legend.Settings.SourceViewportHandles.Count == 1 => "1 kaartvenster",
+            0 when legend.Settings.SourceViewportHandles.Count > 1 => $"{legend.Settings.SourceViewportHandles.Count} kaartvensters",
+            0 when legend.Scope == LegendScope.Selection && legend.SourceHandles.Count > 0 => $"selectie ({legend.SourceHandles.Count})",
+            0 when legend.Scope == LegendScope.Selection && legend.CompositionLocked
+                && legend.ApprovedRows.Any(r => !r.Manual && r.Sources.Any(s => s.SourceHandle.Length > 0)) => "gekoppelde regels",
+            0 when legend.Scope == LegendScope.Selection => legend.Rows.Count == 0 ? "lege selectie" : "eigen regels",
             0 => legend.Scope.ToDisplay(),
             1 => "1 losse DWG",
             int count => $"{count} losse DWG’s"

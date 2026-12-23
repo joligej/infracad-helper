@@ -44,9 +44,9 @@ public class ManagedLegendTests
         var a = Entry("A", "groen"); var b = Entry("B", "blauw");
         var old = Saved(a); old.OrderKey = "oud-gecombineerd"; old.Sources.AddRange(b.Sources);
         var legend = new LegendDefinition { Rows = new() { old } }; LegendComposition.Lock(legend);
-        Assert.Contains("Bron koppelen", LegendComposition.ApprovalProblem(legend, b, new[] { a, b }));
+        Assert.Contains("Bron koppelen", LegendComposition.ApprovalCheck(legend, new[] { a, b })(b));
         var choice = LegendContinuity.SetChoice(legend.Settings, a, ChoiceScope.Variant); choice.PreviousRowId = old.Id;
-        Assert.Empty(LegendComposition.ApprovalProblem(legend, b, new[] { a, b }));
+        Assert.Empty(LegendComposition.ApprovalCheck(legend, new[] { a, b })(b));
         Assert.Same(a, Assert.Single(LegendComposition.Apply(legend, new[] { a, b }).Entries));
     }
 
@@ -83,6 +83,134 @@ public class ManagedLegendTests
         Assert.Equal(old.Id, own.ApprovedRowId);
         Assert.Same(proposal, Assert.Single(result.Proposals));
         Assert.Equal("geel", changed.RenderIdentity);
+    }
+
+    [Fact]
+    public void MergedVariantsKeepTheChosenSampleUntilItsAppearanceChanges()
+    {
+        var row = Saved(Entry("A"));
+        row.SourceAppearance = "tweede";
+        row.SourceDisplay = Entry("A").SourceDisplay.ToList();
+        var legend = new LegendDefinition { Rows = { row } };
+        LegendComposition.Lock(legend);
+        LegendEntry Refresh(string color, params string[] variants)
+        {
+            var entry = Entry("A", color);
+            entry.SourceVariants = variants;
+            entry.SourceAppearance = string.Join(";", variants);
+            return LegendComposition.Apply(legend, new[] { entry }, refresh: true).Entries.Single();
+        }
+        var current = Refresh("rood", "eerste", "tweede", "derde");
+        Assert.Equal("voorbeeld", current.SampleBlock);
+        Assert.True(LegendComposition.CanKeepDrawing(legend, new[] { current }));
+        Assert.Empty(LegendUpdatePlan.Compare(legend.Rows, new[] { current }));
+        Assert.Empty(Refresh("geel", "eerste", "tweede").SampleBlock);
+        Assert.Empty(Refresh("rood", "eerste", "derde").SampleBlock);
+    }
+
+    [Fact]
+    public void MissingObjectsStayInTheOriginalSelectionDuringRefreshOnly()
+    {
+        var old = Saved(Entry("A"));
+        old.Sources.AddRange(Entry("B").Sources);
+        var legend = new LegendDefinition { Scope = LegendScope.Selection, Rows = { old } };
+        LegendComposition.Lock(legend);
+        var subset = Entry("A");
+        LegendComposition.RefreshSources(legend, new[] { subset }, legend.Settings.Clone());
+        Assert.Equal(2, old.Sources.Count);
+        var current = Saved(subset);
+        current.Id = old.Id;
+        LegendComposition.Remember(legend, new[] { current }, refresh: true);
+        Assert.Equal(old.Sources, current.Sources);
+        current.Sources = subset.Sources.ToList();
+        LegendComposition.Remember(legend, new[] { current });
+        Assert.Single(legend.ApprovedRows.Single().Sources);
+        LegendComposition.Lock(legend);
+        legend.SourceHandles.Add("123");
+        LegendComposition.RefreshSources(legend, new[] { subset }, legend.Settings.Clone());
+        Assert.Single(old.Sources);
+    }
+
+    [Fact]
+    public void OpaqueLineMatchesLayerDefaultOnlyForIdenticalAppearance()
+    {
+        var row = Saved(Entry("A"));
+        row.SourceDisplay = Entry("A").SourceDisplay.ToList();
+        row.SourceAppearance = "streep|ByAlpha:255|0|";
+        var legend = new LegendDefinition { Rows = { row } };
+        LegendComposition.Lock(legend);
+        LegendEntry Refresh(string style, string color = "rood")
+        {
+            var line = Entry("A", color);
+            line.SourceVariants = new[] { style };
+            line.SourceAppearance = style;
+            return LegendComposition.Apply(legend, new[] { line }, refresh: true).Entries.Single();
+        }
+        var opaque = Refresh("streep|ByLayer:0|0|");
+        Assert.True(LegendComposition.CanKeepDrawing(legend, new[] { opaque }));
+        Assert.Empty(opaque.SampleBlock);
+        Assert.Empty(LegendUpdatePlan.Compare(legend.Rows, new[] { opaque }));
+        Assert.False(LegendComposition.CanKeepDrawing(legend, new[] { Refresh("streep|ByLayer:0|0|", "groen") }));
+        Assert.False(LegendComposition.CanKeepDrawing(legend, new[] { Refresh("streep|ByAlpha:130|0|") }));
+        Assert.False(LegendComposition.CanKeepDrawing(legend, new[] { Refresh("streep|ByLayer:0|3|") }));
+    }
+
+    [Theory]
+    [InlineData("streep|ByLayer:0|0|")]
+    [InlineData("streep|ByAlpha:255|0|")]
+    public void StaleLineWeightRequiresRedrawingEvenWhenSourceAndSavedMetadataAgree(string current)
+    {
+        var line = Entry("A");
+        line.SourceVariants = new[] { current };
+        line.SourceAppearance = current;
+        var row = Saved(line);
+        row.SourceAppearance = "streep|ByAlpha:255|0|";
+        row.SourceDisplay = row.ExampleDisplay = line.SourceDisplay.ToList();
+        var legend = new LegendDefinition { Rows = { row } };
+        LegendComposition.Lock(legend);
+        line.CapturedSampleBlock = row.SampleBlock;
+        line.ExampleDisplay = new[] { line.SourceDisplay.Single() with { LineWeight = 18 } };
+
+        var result = LegendComposition.Apply(legend, new[] { line }, refresh: true);
+        Assert.Empty(Assert.Single(result.Entries).SampleBlock);
+        Assert.False(LegendComposition.CanKeepDrawing(legend, result.Entries));
+        line.ExampleDisplay = line.SourceDisplay;
+        Assert.True(LegendComposition.CanKeepDrawing(legend, result.Entries));
+    }
+
+    [Fact]
+    public void FixedManualRowDoesNotAdoptAnUnrelatedSource()
+    {
+        var old = Saved(Entry("A"));
+        old.Manual = true;
+        old.ExampleMode = ExampleMode.Fixed;
+        var entry = new ManualEntry { Id = old.Id, LinkedSources = Entry("B").Sources.ToList(),
+            Description = old.Description, SampleBlock = "eigen" }.ToLegendEntry();
+        Assert.True(LegendComposition.KeepSavedRow(old, entry));
+        old.ExampleMode = ExampleMode.FollowSource;
+        Assert.False(LegendComposition.KeepSavedRow(old, entry));
+        old.Manual = false;
+        old.ExampleMode = ExampleMode.Fixed;
+        old.Sources[0] = old.Sources[0] with { Id = "GEKOPPELD:1:A" };
+        Assert.True(LegendComposition.KeepSavedRow(old, Entry("B")));
+    }
+
+    [Fact]
+    public void ManualCopyDoesNotReplaceApprovedSource()
+    {
+        var row = Saved(Entry("A"));
+        var legend = new LegendDefinition { Rows = { row } };
+        LegendComposition.Lock(legend);
+        var copy = new ManualEntry { Id = row.Id, Status = row.Status, LinkedSources = row.Sources,
+            Description = "Kopie", SampleBlock = "eigen" }.ToLegendEntry();
+        var current = Entry("A", "groen");
+        var result = LegendComposition.Apply(legend, new[] { copy, current }, refresh: true);
+        Assert.Same(current, Assert.Single(result.Entries));
+        Assert.False(LegendComposition.CanKeepDrawing(legend, result.Entries));
+        var fallback = LegendComposition.Apply(legend, new[] { copy }, refresh: true).Entries.Single();
+        Assert.True(LegendComposition.KeepSavedRow(row, fallback));
+        Assert.Equal(row.SampleBlock, fallback.SampleBlock);
+        Assert.Equal(ExampleMode.FollowSource, fallback.ExampleMode);
     }
 
     [Fact]

@@ -56,20 +56,35 @@ internal sealed class RowChoiceDialog : LegendDialog
 
 internal sealed class SourceMatchDialog : LegendDialog
 {
-    private readonly ListBox _list = new() { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true };
-    private readonly CheckBox _keep = new() { Text = "Bestaand voorbeeld behouden", AutoSize = true, Dock = DockStyle.Top, Checked = true };
-    private sealed record Candidate(LegendEntry Entry) { public override string ToString() => Entry.DisplayDescription + " · " + LegendUpdatePlan.Describe(Entry); }
-    public LegendEntry? Selected => (_list.SelectedItem as Candidate)?.Entry;
+    private readonly DataGridView _list = new()
+    {
+        Dock = DockStyle.Fill, ReadOnly = true, MultiSelect = false, RowHeadersVisible = false,
+        AllowUserToAddRows = false, AllowUserToDeleteRows = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        BackgroundColor = SystemColors.Window, GridColor = SystemColors.ControlLight,
+        AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCells, DefaultCellStyle = { WrapMode = DataGridViewTriState.True }
+    };
+    private readonly CheckBox _keep = new() { Text = "Bestaand voorbeeld vastzetten", AutoSize = true };
+    public LegendEntry? Selected => _list.SelectedRows.Count == 1 ? _list.SelectedRows[0].Tag as LegendEntry : null;
     public bool KeepExample => _keep.Checked;
-    public SourceMatchDialog(LegendEntry previous, IEnumerable<LegendEntry> candidates, Action<Form, LegendEntry>? preview = null)
+    public SourceMatchDialog(LegendEntry previous, IEnumerable<LegendEntry> candidates, Action<Form, LegendEntry>? preview = null,
+        Func<IReadOnlyList<LegendEntry>>? more = null, bool selection = false)
     {
         Text = "Bron koppelen – " + previous.Description; ClientSize = new Size(900, 480); MinimumSize = new Size(500, 320);
         StartPosition = FormStartPosition.CenterParent; ShowIcon = false; ShowInTaskbar = false;
-        var all = candidates.Where(e => !e.IsManual && e.Sources.Count > 0).ToArray();
-        var search = new TextBox { Dock = DockStyle.Top, PlaceholderText = "Zoek omschrijving, laag, symbool of status" };
-        void Fill() { _list.Items.Clear(); foreach (var e in all.Where(e => LayerSearch.Matches(e.DisplayDescription + " " + LegendUpdatePlan.Describe(e), search.Text))) _list.Items.Add(new Candidate(e)); }
-        search.TextChanged += (_, _) => Fill(); Fill();
-        _keep.Enabled = previous.SampleBlock.Length > 0; _keep.Checked = _keep.Enabled;
+        var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
+        var search = new TextBox { Width = 260, PlaceholderText = "Zoek op laag, symbool of omschrijving" };
+        var related = new CheckBox { Text = "Alleen eerdere bronobjecten", AutoSize = true };
+        var count = new Label { AutoSize = true, Padding = new Padding(0, 5, 0, 0) };
+        top.Controls.AddRange(new Control[] { search, related, count });
+        foreach (var name in new[] { "Omschrijving", "Status", "Soort", "Weergave", "Bronlaag" })
+            _list.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = name, SortMode = DataGridViewColumnSortMode.NotSortable, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                MinimumWidth = 85, FillWeight = name is "Bronlaag" or "Omschrijving" ? 160 : 90
+            });
+        bool own = previous.IsManual && !previous.Retained;
+        _keep.Enabled = previous.SampleBlock.Length > 0 || previous.CapturedSampleBlock.Length > 0;
+        _keep.Checked = _keep.Enabled && previous.ExampleMode == ExampleMode.Fixed;
         var buttons = new ButtonBar(withApply: false); buttons.Ok.Text = "Koppelen"; AcceptButton = buttons.Ok; CancelButton = buttons.Cancel;
         FormClosing += (_, e) => { if (DialogResult == DialogResult.OK && Selected is null) { e.Cancel = true; DialogResult = DialogResult.None; } };
         var previews = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8) };
@@ -79,10 +94,72 @@ internal sealed class SourceMatchDialog : LegendDialog
             try { preview(this, entry); }
             catch (Exception ex) when (!ExceptionSafety.IsFatal(ex)) { MessageBox.Show(this, ex.Message, "Voorbeeld", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
-        var oldSample = new Button { Text = "Bestaand voorbeeld bekijken", AutoSize = true, Enabled = preview is not null && previous.SampleBlock.Length > 0 };
-        var candidate = new Button { Text = "Gekozen bronvoorbeeld bekijken", AutoSize = true, Enabled = preview is not null };
+        var oldSample = new Button { Text = "Vorig voorbeeld", AutoSize = true, Enabled = preview is not null && _keep.Enabled };
+        var candidate = new Button { Text = "Bron bekijken", AutoSize = true };
         oldSample.Click += (_, _) => Show(previous); candidate.Click += (_, _) => Show(Selected);
-        previews.Controls.Add(oldSample); previews.Controls.Add(candidate);
-        Controls.Add(_list); Controls.Add(_keep); Controls.Add(search); Controls.Add(previews); Controls.Add(buttons);
+        previews.Controls.AddRange(new Control[] { oldSample, candidate, _keep });
+        var rows = new List<(LegendEntry Entry, bool Related, string[] Values)>();
+        void SelectRow()
+        {
+            buttons.Ok.Enabled = Selected is not null;
+            candidate.Enabled = buttons.Ok.Enabled && preview is not null;
+        }
+        void Fill()
+        {
+            var selected = Selected;
+            _list.Rows.Clear();
+            int index = -1;
+            foreach (var row in rows)
+            {
+                if (related.Checked && !row.Related || !LayerSearch.Matches(string.Join(" ", row.Values), search.Text)) continue;
+                int i = _list.Rows.Add(row.Values);
+                _list.Rows[i].Tag = row.Entry;
+                if (row.Entry == selected) index = i;
+            }
+            _list.CurrentCell = index < 0 ? null : _list.Rows[index].Cells[0];
+            if (index < 0) _list.ClearSelection();
+            count.Text = $"{_list.Rows.Count} van {rows.Count}";
+            SelectRow();
+        }
+        void LoadSources(IEnumerable<LegendEntry> entries, bool initial)
+        {
+            var available = entries.Where(e => e != previous && !e.IsManual && !e.IsBlank && !e.Retained
+                && e.Sources.Count > 0 && (own || e.Status == previous.Status)).Distinct().ToList();
+            var old = new SavedLegendRow { Sources = previous.Sources.ToList() };
+            var matches = new LegendMatches(new[] { old }, available).For(old).ToHashSet();
+            rows.Clear();
+            foreach (var entry in available.OrderByDescending(matches.Contains).ThenBy(e => e.DisplayDescription))
+            {
+                var symbols = entry.Sources.Select(s => s.Symbol).Append(entry.AppearanceLabel).Where(s => s.Length > 0).Distinct();
+                rows.Add((entry, matches.Contains(entry), new[] { entry.DisplayDescription, entry.StatusGroupId,
+                    string.Join(", ", entry.Sources.Select(s => s.Type).Distinct()), string.Join(", ", symbols),
+                    string.Join(", ", entry.Sources.Select(s => s.Layer).Distinct()) }));
+            }
+            related.Enabled = matches.Count > 0 && matches.Count < rows.Count;
+            related.Checked = initial && previous.Retained && related.Enabled;
+            Fill();
+        }
+        if (more is not null)
+        {
+            var expand = new Button { Text = "Andere bronnen zoeken", AutoSize = true };
+            expand.Click += (_, _) =>
+            {
+                UseWaitCursor = true;
+                try { LoadSources(more(), false); expand.Enabled = false; }
+                catch (Exception ex) when (!ExceptionSafety.IsFatal(ex))
+                { MessageBox.Show(this, ex.Message, "Bronnen", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                finally { UseWaitCursor = false; }
+            };
+            top.Controls.Add(expand);
+        }
+        else if (selection)
+            top.Controls.Add(new Label { AutoSize = true, Text = "Voor een ander object wijzig je eerst de selectie via Legenda’s > Herkomst." });
+        LoadSources(candidates, true);
+        search.TextChanged += (_, _) => Fill();
+        related.CheckedChanged += (_, _) => Fill();
+        _list.SelectionChanged += (_, _) => SelectRow();
+        _list.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0 && Selected is not null) DialogResult = DialogResult.OK; };
+        Controls.Add(_list); Controls.Add(top); Controls.Add(previews); Controls.Add(buttons);
+        Shown += (_, _) => { _list.ClearSelection(); search.Focus(); };
     }
 }

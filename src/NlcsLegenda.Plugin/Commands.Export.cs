@@ -50,8 +50,7 @@ public partial class Commands
                 var excluded = LegendManagement.CollectManagedIds(db, tr, registry);
                 if (target is not null)
                 {
-                    var selection = LegendManagement.SourceSelection(db, target, settings, excluded, out _);
-                    entries = DrawingAnalyzer.Analyze(db, tr, settings, selection, DescriptionCatalog.Default(), excluded).Entries;
+                    entries = DrawingAnalyzer.AnalyzeLegend(db, tr, target, settings, excluded).Entries;
                     suffix = "Legenda-" + LegendPresets.SafeFileName(target.Name);
                 }
                 else

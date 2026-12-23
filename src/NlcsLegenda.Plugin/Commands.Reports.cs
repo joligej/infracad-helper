@@ -35,10 +35,8 @@ public partial class Commands
                 var managed = LegendManagement.CollectManagedIds(db, tr, registry);
                 foreach (var legend in registry.Legends)
                 {
-                    var selection = LegendManagement.SourceSelection(db, legend, legend.Settings, managed, out _);
                     sb.Append($"\n\n{legend.Name} — {SourceLabel(legend)}");
-                    var result = DrawingAnalyzer.Analyze(db, tr, legend.Settings, selection,
-                        DescriptionCatalog.Default(), managed);
+                    var result = DrawingAnalyzer.AnalyzeLegend(db, tr, legend, legend.Settings, managed);
                     sb.Append(BuildInfoReport(result, legend.Settings, legend.Name));
                 }
                 sb.Append("\nGebruik NLCSLEGENDABEHEER om ze te bekijken en bij te werken.");

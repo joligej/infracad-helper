@@ -77,6 +77,7 @@ public partial class Commands
             File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
             var hash = System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path));
             AttachAndInsert(db, path, "DTM_SOURCE");
+            CheckSavedXrefSelection(db);
             var choice = BuildLayerChoices(db, new()).Single(c => c.Layer == "DTM_SOURCE|" + layerName && c.SymbolBlock == "DTM_SOURCE|BOOM");
             if (choice.Type != NlcsDrawType.Symbool || !choice.IsValid)
                 throw new InvalidOperationException("Gekwalificeerde symboolkeuze ontbreekt.");
@@ -111,5 +112,80 @@ public partial class Commands
                 throw new InvalidOperationException("Bronbestand gewijzigd.");
             doc.Editor.WriteMessage("\nXREFCHOICEREGRESSION alleen-lezen/vergrendeld, eigen symbool, grootte en normalisatie -> OK");
         }, message => doc.Editor.WriteMessage(message), nameof(NlcsLegendaXrefChoiceRegression));
+    }
+
+    private static void CheckSavedXrefSelection(Database db)
+    {
+        using var tr = db.TransactionManager.StartTransaction();
+        var legend = new LegendDefinition { Scope = LegendScope.Selection, CompositionLocked = true };
+        var settings = legend.Settings;
+        settings.IncludeXrefLayers = true;
+        var trees = DrawingAnalyzer.Analyze(db, tr, settings).Entries.SelectMany(e => e.Sources).ToArray();
+        var source = trees[0];
+        var previous = source with { DrawingId = source.DrawingId.Split(':')[0] + ":FFFFF" };
+        var row = new SavedLegendRow { Sources = { previous } };
+        legend.ApprovedRows.Add(row);
+        settings.RowChoices.Add(new RowChoice { Sources = { previous }, Description = "Gekozen boom" });
+        AnalysisResult Read() => DrawingAnalyzer.AnalyzeLegend(db, tr, legend, settings, null);
+        void Empty()
+        {
+            if (Read().Entries.Count > 0) throw new InvalidOperationException("Bronselectie onbedoeld uitgebreid.");
+        }
+        settings.IncludeXrefLayers = false;
+        Empty();
+        settings.IncludeXrefLayers = true;
+        row.Sources[0] = previous with { DrawingId = Guid.NewGuid().ToString("B") + ":FFFFF" };
+        Empty();
+        row.Sources[0] = previous with { Layer = "DTM_SOURCE|B-WE-GR-OVERIG-S" };
+        Empty();
+        row.Sources[0] = previous;
+        var result = Read().Entries.Single();
+        if (result.Sources.Single() != source || result.Description != "Gekozen boom" || row.Sources.Single() != source)
+            throw new InvalidOperationException("Gekozen boom of omschrijving niet hersteld.");
+        row.Sources[0] = previous with { Id = "GEKOPPELD:FFFFF:" + previous.SourceHandle, Symbol = "" };
+        if (Read().Entries.Single().Sources.Single() != source ||
+            row.Sources.Single().Id != $"GEKOPPELD:{source.DrawingId.Split(':')[1]}:{source.SourceHandle}")
+            throw new InvalidOperationException("Koppeling met de opnieuw geplaatste xref ontbreekt.");
+        row.Sources.Add(previous);
+        if (Read().Entries.Single().Sources.Single() != source || row.Sources.Any(s => s.DrawingId != source.DrawingId))
+            throw new InvalidOperationException("Gekoppeld voorbeeld verdringt de oorspronkelijke bronselectie.");
+        row.Sources.Clear();
+        row.Sources.Add(previous);
+        row.Status = source.Status;
+        row.SampleBlock = "voorbeeld";
+        row.Manual = true;
+        var link = new RowChoice { PreviousRowId = row.Id, Sources = { trees[1] } };
+        settings.RowChoices.Add(link);
+        if (Read().Entries.Single().Sources.Single() != trees[1])
+            throw new InvalidOperationException("Gekozen boom ontbreekt na opnieuw koppelen.");
+        row.Manual = false;
+        settings.RowChoices.Remove(link);
+        legend.Scope = LegendScope.WholeDrawing;
+        Read();
+        if (row.Sources.Single() != source) throw new InvalidOperationException("Nieuwe plaatsing niet herkend in de hele tekening.");
+        legend.Scope = LegendScope.Selection;
+        legend.Rows.Add(row.Clone());
+        var omitted = Read().Entries;
+        var filtered = new AnalysisResult { Omitted = omitted };
+        var kept = LegendRowSamples.Retain(filtered, legend, true).Entries.Single();
+        if (kept.MissingSource || !kept.ExcludedBySource || LegendUpdatePlan.Compare(legend.Rows, new[] { kept }).Single().Change != "Bewaard")
+            throw new InvalidOperationException("Uitgesloten boom gemeld als ontbrekend.");
+        var other = new LegendSettings { SourceViewportHandles = { "AA" } };
+        KeepSourceSelection(other, new() { SourceViewportHandles = { "BB" } });
+        if (other.SourceViewportHandles.Single() != "BB") throw new InvalidOperationException("Kaartvenster vervangen.");
+        row.Sources.Clear();
+        row.Sources.Add(source);
+        var table = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var model = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForWrite);
+        using var copy = new BlockReference(new Point3d(27, 21, 0), table["DTM_SOURCE"]);
+        model.AppendEntity(copy);
+        tr.AddNewlyCreatedDBObject(copy, true);
+        if (Read().Entries.Single().Sources.Single() != source)
+            throw new InvalidOperationException("De bekende plaatsing is vervangen.");
+        row.Sources[0] = previous;
+        Empty();
+        if (!Read().SelectionNotes.Any(n => n.Change == "Bronkeuze nodig"))
+            throw new InvalidOperationException("Geen melding bij meerdere plaatsingen.");
+        tr.Abort();
     }
 }

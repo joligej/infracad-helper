@@ -6,6 +6,7 @@ namespace NlcsLegenda.Plugin;
 internal sealed partial class SettingsDialog : LegendDialog
 {
     private readonly List<Action> _resync = new();
+    private readonly SettingsNavigation _navigation;
     private readonly LegendSettings _settings;
     private readonly IReadOnlyList<EntryCheckItem>? _composition;
     private readonly IReadOnlyList<string> _xrefNames;
@@ -31,7 +32,7 @@ internal sealed partial class SettingsDialog : LegendDialog
         _xrefNames = xrefNames ?? Array.Empty<string>();
         _settings = settings;
 
-        Text = "NLCS Legenda \u2013 instellingen";
+        Text = "NLCS Legenda – instellingen";
         Font = SystemFonts.MessageBoxFont;
         ClientSize = new Size(860, 630);
         MinimumSize = new Size(640, 420);
@@ -45,12 +46,14 @@ internal sealed partial class SettingsDialog : LegendDialog
         {
             Dock = DockStyle.Top,
             Text = contextLabel,
-            AutoSize = true,
+            AutoSize = false,
+            UseMnemonic = false,
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(10, 8, 10, 6),
             AutoEllipsis = true,
             Font = Own(new Font(SystemFonts.MessageBoxFont!, FontStyle.Bold))
         };
+        header.Height = header.Font.Height + header.Padding.Vertical;
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Appearance = TabAppearance.FlatButtons,
             SizeMode = TabSizeMode.Fixed, ItemSize = new Size(0, 1), TabStop = false };
@@ -63,15 +66,7 @@ internal sealed partial class SettingsDialog : LegendDialog
         tabs.TabPages.Add(BuildHoeveelhedenTab());
         tabs.TabPages.Add(BuildSchaalbalkTab());
         tabs.TabPages.Add(BuildMatenTab());
-        var content = new SettingsNavigation(tabs);
-
-        KeyPreview = true;
-        KeyDown += (_, e) =>
-        {
-            if (e.KeyData != (Keys.Control | Keys.F)) return;
-            e.SuppressKeyPress = true;
-            content.FocusSearch();
-        };
+        _navigation = new SettingsNavigation(tabs);
 
         var buttons = new ButtonBar(withApply: true);
         buttons.Apply!.Click += (_, _) =>
@@ -84,13 +79,30 @@ internal sealed partial class SettingsDialog : LegendDialog
 
         FormClosing += OnFormClosing;
 
-        Controls.Add(content);
+        Controls.Add(_navigation);
         Controls.Add(buttons);
         Controls.Add(header);
         _saveState = Own(new DialogSaveState(buttons, () => _settings.ToJson(), poll: false));
     }
 
     public LegendSettings Settings => _settings;
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.F))
+        {
+            _navigation.FocusSearch();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override bool ProcessDialogKey(Keys keyData)
+    {
+        if (keyData == Keys.Escape && _navigation.ClearSearch())
+            return true;
+        return base.ProcessDialogKey(keyData);
+    }
 
     private void SyncAll()
     {
@@ -169,12 +181,22 @@ internal sealed partial class SettingsDialog : LegendDialog
         void Refresh()
         {
             control.Enabled = _settings.SourceFiles.Count == 0;
-            var choices = _xrefNames.Count > 0
-                ? _xrefNames.Select(_settings.IsXrefIncluded).ToArray()
-                : new[] { _settings.IncludeXrefLayers }.Concat(_settings.XrefInclusion.Values).ToArray();
-            control.CheckState = choices.All(v => v) ? CheckState.Checked
-                : choices.All(v => !v) ? CheckState.Unchecked : CheckState.Indeterminate;
-            control.Text = control.CheckState == CheckState.Indeterminate ? "Xrefs meenemen (gedeeltelijk)" : "Xrefs meenemen";
+            if (!control.Enabled)
+            {
+                control.CheckState = CheckState.Unchecked;
+                control.Text = "Xrefs meenemen";
+                return;
+            }
+            int total = _xrefNames.Count;
+            int selected = _xrefNames.Count(_settings.IsXrefIncluded);
+            control.Text = total > 0 ? $"Xrefs meenemen ({selected} van {total})" : "Xrefs meenemen";
+            if (total == 0)
+            {
+                total = _settings.XrefInclusion.Count + 1;
+                selected = _settings.XrefInclusion.Values.Count(v => v) + (_settings.IncludeXrefLayers ? 1 : 0);
+            }
+            control.CheckState = selected == total ? CheckState.Checked
+                : selected == 0 ? CheckState.Unchecked : CheckState.Indeterminate;
         }
         control.Click += (_, _) => { _settings.SetAllXrefs(control.CheckState != CheckState.Checked); SyncAll(); };
         _resync.Add(Refresh);
@@ -226,7 +248,7 @@ internal sealed partial class SettingsDialog : LegendDialog
         using var dlg = new XrefInclusionDialog(_xrefNames, _settings);
         if (dlg.ShowDialog(this) == DialogResult.OK)
         {
-            _settings.XrefInclusion = dlg.Result;
+            dlg.ApplyTo(_settings);
             SyncAll();
         }
     }

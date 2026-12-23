@@ -19,9 +19,10 @@ internal sealed partial class SettingsDialog
         margin.ValueChanged += (_, _) => { _settings.ViewportMarginMm = (double)margin.Value; _saveState?.Refresh(); };
         _resync.Add(() => margin.Value = (decimal)Math.Clamp(_settings.ViewportMarginMm, 0, 100));
 
-        root.Controls.Add(LabeledRow("Schaal 1:", scale));
-        root.Controls.Add(LabeledRow("Titel:", title));
-        root.Controls.Add(BoundCheck("Titel tonen", () => _settings.IncludeTitle, v => _settings.IncludeTitle = v));
+        root.Controls.Add(Group("Schaal en titel",
+            LabeledRow("Schaal 1:", scale),
+            LabeledRow("Titel:", title),
+            BoundCheck("Titel tonen", () => _settings.IncludeTitle, v => _settings.IncludeTitle = v)));
         root.Controls.Add(Group("Viewport",
             BoundCheck("Viewport zelf tekenen", () => _settings.ViewportManual, v => _settings.ViewportManual = v),
             ComboRow("Plaatsingspunt:", () => _settings.ViewportAnchor, v => _settings.ViewportAnchor = v),
@@ -67,20 +68,22 @@ internal sealed partial class SettingsDialog
 
         var sources = Group("Lagen en xrefs");
         var layers = sources.Controls[0];
-        var sourceSummary = new Label { AutoSize = true };
+        var sourceSummary = new Label { AutoSize = true, UseMnemonic = false };
         layers.Controls.Add(sourceSummary);
-        layers.Controls.Add(BoundCheck("Onzichtbare (bevroren/uit) lagen meenemen", () => _settings.IncludeInvisibleLayers, v => _settings.IncludeInvisibleLayers = v));
-        layers.Controls.Add(XrefChoice());
-        var xrefs = AddButton(layers, "Xrefs…", EditXrefInclusion);
+        var all = XrefChoice();
+        layers.Controls.Add(all);
+        var choices = Buttons();
+        var xrefs = AddButton(choices, "Xrefs…", EditXrefInclusion);
+        layers.Controls.Add(choices);
+        layers.Controls.Add(BoundCheck("Uitgeschakelde en bevroren lagen meenemen", () => _settings.IncludeInvisibleLayers, v => _settings.IncludeInvisibleLayers = v));
         root.Controls.Add(sources);
-        root.Controls.Add(RuleButtons());
 
         var area = Group("Kaartgebied");
         root.Controls.Add(area);
         var fields = area.Controls[0];
         var viewsBar = Buttons();
         fields.Controls.Add(viewsBar);
-        var pickViews = AddButton(viewsBar, "Kaartvensters kiezen…", () => { _sourcePicker?.Invoke(this, _settings); SyncAll(); });
+        AddButton(viewsBar, "Kaartvensters kiezen…", () => { _sourcePicker?.Invoke(this, _settings); SyncAll(); });
         var clearViews = AddButton(viewsBar, "Kaartgebied wissen", () => { _settings.SourceViewportHandles.Clear(); SyncAll(); });
         var appearance = BoundCheck("Laagweergave uit de gekozen kaartvensters", () => _settings.UseViewportAppearance, v => _settings.UseViewportAppearance = v);
         fields.Controls.Add(appearance);
@@ -93,32 +96,37 @@ internal sealed partial class SettingsDialog
             bool local = files == 0;
             sourceSummary.Text = files switch
             {
-                1 => "Deze legenda gebruikt één losse DWG.",
+                1 => $"Bronbestand: {System.IO.Path.GetFileName(_settings.SourceFiles[0])}",
                 > 1 => $"Deze legenda gebruikt {files} losse DWG’s.",
                 _ => views switch
                 {
-                    0 => "Hele tekening of de opgeslagen objectselectie.",
-                    1 => "Eén kaartvenster gekozen.",
-                    _ => $"{views} kaartvensters gekozen."
+                    0 => "Bron: deze tekening of de opgeslagen selectie.",
+                    1 => "Bron: één kaartvenster in deze tekening.",
+                    _ => $"Bron: {views} kaartvensters in deze tekening."
                 }
             };
-            sourceHint.Text = local
-                ? "Zonder kaartvensters geldt de algemene laagweergave."
-                : "Kies op het lint Bronbestanden → Tekening om xrefs of kaartvensters te gebruiken.";
+            sourceHint.Text = !local
+                ? "Kies op het lint Bronbestanden → Tekening om xrefs of kaartvensters te gebruiken."
+                : _sourcePicker is null
+                    ? "Kies de kaartvensters per legenda bij Lokale instellingen."
+                    : views == 0 ? "Zonder kaartvensters geldt de algemene laagweergave." : "";
+            sourceHint.Visible = sourceHint.Text.Length > 0;
+            all.Visible = local;
+            choices.Visible = local;
             xrefs.Enabled = local && _xrefNames.Count > 0;
-            appearance.Enabled = local;
-            pickViews.Enabled = local && _sourcePicker is not null;
-            clearViews.Enabled = local && views > 0;
+            appearance.Enabled = local && (views > 0 || _sourcePicker is null);
+            viewsBar.Visible = local && _sourcePicker is not null;
+            clearViews.Enabled = views > 0;
         }
         _resync.Add(RefreshSources);
         RefreshSources();
 
+        root.Controls.Add(RuleButtons());
         root.Controls.Add(Group("Bijwerken",
             BoundCheck("Binnen het bestaande legendavenster blijven", () => _settings.FitExistingWindow, v => _settings.FitExistingWindow = v),
-            BoundCheck("Vorige regels bewaren als een bron ontbreekt of uitstaat", () => _settings.RetainMissingRows, v => _settings.RetainMissingRows = v),
-            BoundCheck("Putten zonder afzonderlijke putnummers", () => _settings.GenericManholes, v => _settings.GenericManholes = v)));
+            BoundCheck("Vorige regels bewaren als een bron ontbreekt of uitstaat", () => _settings.RetainMissingRows, v => _settings.RetainMissingRows = v)));
         root.Controls.Add(Group("Elementsoorten",
-            BoundCheck("Geometrie / lijnen", () => _settings.ToonGeometrie, v => _settings.ToonGeometrie = v),
+            BoundCheck("Lijnen", () => _settings.ToonGeometrie, v => _settings.ToonGeometrie = v),
             BoundCheck("Vlakken", () => _settings.ToonVlakken, v => _settings.ToonVlakken = v),
             BoundCheck("Arceringen", () => _settings.ToonArceringen, v => _settings.ToonArceringen = v),
             BoundCheck("Vlakvullingen", () => _settings.ToonVlakvullingen, v => _settings.ToonVlakvullingen = v),
@@ -141,7 +149,8 @@ internal sealed partial class SettingsDialog
         AddButton(actions, "Eigen statussen…", EditStatusMembers);
         AddButton(actions, "Eigen lagen…", EditCustomLayers);
         AddButton(actions, "Blanco regels…", EditBlankEntries);
-        return Group("Regels", actions);
+        return Group("Regels", actions,
+            BoundCheck("Putten zonder afzonderlijke putnummers", () => _settings.GenericManholes, v => _settings.GenericManholes = v));
     }
 
     private TabPage BuildSamenvoegenTab()
@@ -264,13 +273,13 @@ internal sealed partial class SettingsDialog
             BoundCheck("Kader rond legenda", () => _settings.DrawBorder, v => _settings.DrawBorder = v),
             BoundCheck("Lichte voorbeelden omranden bij plotten", () => _settings.OutlineLightSamples, v => _settings.OutlineLightSamples = v),
             BoundCheck("Kader per voorbeeldvak", () => _settings.DrawSwatchFrame, v => _settings.DrawSwatchFrame = v),
-            BoundCheck("Symboolblokken invoegen", () => _settings.InsertSymbolBlocks, v => _settings.InsertSymbolBlocks = v),
-            BoundCheck("Exploderen bij plaatsen", () => _settings.ExplodeOnPlace, v => _settings.ExplodeOnPlace = v)));
+            BoundCheck("Exploderen bij plaatsen", () => _settings.ExplodeOnPlace, v => _settings.ExplodeOnPlace = v),
+            NumRow("Factor arceerschaal:", () => _settings.HatchScaleFactor, v => _settings.HatchScaleFactor = v, 0.01M, 100M, 2, 0.1M)));
         root.Controls.Add(Group("Symbolen",
+            BoundCheck("Symboolblokken invoegen", () => _settings.InsertSymbolBlocks, v => _settings.InsertSymbolBlocks = v),
             BoundCheck("Passend maken in het voorbeeldvak", () => _settings.NormalizeSymbols, v => _settings.NormalizeSymbols = v)));
-        root.Controls.Add(ComboRow("Sortering:", () => _settings.SortMode, v => _settings.SortMode = v));
-        root.Controls.Add(NumRow("Factor arceerschaal:", () => _settings.HatchScaleFactor, v => _settings.HatchScaleFactor = v, 0.01M, 100M, 2, 0.1M));
-        root.Controls.Add(Group("Koppen",
+        root.Controls.Add(Group("Volgorde en koppen",
+            ComboRow("Sortering:", () => _settings.SortMode, v => _settings.SortMode = v),
             BoundCheck("Statuskoppen tonen", () => _settings.IncludeGroupHeaders, v => _settings.IncludeGroupHeaders = v),
             BoundCheck("Subkoppen per hoofdgroep tonen", () => _settings.IncludeHoofdgroepHeaders, v => _settings.IncludeHoofdgroepHeaders = v)));
         root.Controls.Add(Group("Kolommen",
@@ -353,16 +362,17 @@ internal sealed partial class SettingsDialog
         var page = new TabPage("Hoeveelheden") { Padding = new Padding(10), AutoScroll = true };
         var root = new SettingsStack();
 
-        root.Controls.Add(BoundCheck("Hoeveelheden tonen", () => _settings.IncludeQuantities, v => _settings.IncludeQuantities = v));
+        root.Controls.Add(Group("Hoeveelheden",
+            BoundCheck("Hoeveelheden tonen", () => _settings.IncludeQuantities, v => _settings.IncludeQuantities = v),
+            IntRow("Decimalen:", () => _settings.QuantityDecimals, v => _settings.QuantityDecimals = v, 0, 6),
+            NumRow("Kolombreedte hoeveelheden (mm):", () => _settings.QuantityColumnWidthMm, v => _settings.QuantityColumnWidthMm = v, 1, 200, 1, 0.5M)));
         root.Controls.Add(Group("Eenheden",
             TextRow("Aantal:", () => _settings.UnitCount, v => _settings.UnitCount = v, 100),
             TextRow("Lengte:", () => _settings.UnitLength, v => _settings.UnitLength = v, 100),
             TextRow("Oppervlak:", () => _settings.UnitArea, v => _settings.UnitArea = v, 100)));
-        root.Controls.Add(IntRow("Decimalen:", () => _settings.QuantityDecimals, v => _settings.QuantityDecimals = v, 0, 6));
         root.Controls.Add(Group("Totaalregel",
             BoundCheck("Totaalregel tonen", () => _settings.IncludeTotalsRow, v => _settings.IncludeTotalsRow = v),
             TextRow("Voorvoegsel:", () => _settings.TotalsPrefix, v => _settings.TotalsPrefix = v, 160)));
-        root.Controls.Add(NumRow("Kolombreedte hoeveelheden (mm):", () => _settings.QuantityColumnWidthMm, v => _settings.QuantityColumnWidthMm = v, 1, 200, 1, 0.5M));
         page.Controls.Add(root);
         return page;
     }
@@ -385,7 +395,8 @@ internal sealed partial class SettingsDialog
     {
         var page = new TabPage("Maten") { Padding = new Padding(10), AutoScroll = true };
         var root = new SettingsStack();
-        root.Controls.Add(Group("Voorbeeld en tekst (mm op papier)",
+        root.Controls.Add(new Label { Text = "Maten in millimeters op papier.", AutoSize = true });
+        root.Controls.Add(Group("Voorbeeld en tekst",
             NumRow("Breedte voorbeeldvak:", () => _settings.SwatchWidthMm, v => _settings.SwatchWidthMm = v, 1, 200, 1, 0.5M),
             NumRow("Hoogte voorbeeldvak:", () => _settings.SwatchHeightMm, v => _settings.SwatchHeightMm = v, 1, 200, 1, 0.5M),
             NumRow("Regelafstand:", () => _settings.RowPitchMm, v => _settings.RowPitchMm = v, 1, 100, 4, 0.1M),
@@ -396,7 +407,7 @@ internal sealed partial class SettingsDialog
             NumRow("Teksthoogte kopregel:", () => _settings.HeaderTextHeightMm, v => _settings.HeaderTextHeightMm = v, 0.5M, 50, 2, 0.1M),
             NumRow("Teksthoogte titel:", () => _settings.TitleTextHeightMm, v => _settings.TitleTextHeightMm = v, 0.5M, 50, 2, 0.1M),
             NumRow("Afstand titel tot kop:", () => _settings.HeaderSpacingMm, v => _settings.HeaderSpacingMm = v, 0, 50, 4, 0.5M)));
-        root.Controls.Add(Group("Kolommen en kader (mm op papier)",
+        root.Controls.Add(Group("Kolommen en kader",
             NumRow("Kolombreedte:", () => _settings.ColumnWidthMm, v => _settings.ColumnWidthMm = v, 1, 500, 1, 1),
             NumRow("Afstand tussen kolommen:", () => _settings.ColumnGapMm, v => _settings.ColumnGapMm = v, 0, 100, 1, 0.5M),
             NumRow("Breedte hoeveelheden:", () => _settings.QuantityColumnWidthMm, v => _settings.QuantityColumnWidthMm = v, 1, 200, 1, 0.5M),

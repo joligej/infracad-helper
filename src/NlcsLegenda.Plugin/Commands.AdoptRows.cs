@@ -21,13 +21,16 @@ public partial class Commands
         var registry = stored ?? LegendStore.Load(db, tr);
         var working = definition.Clone();
         var excluded = working.Settings.SourceFiles.Count == 0 ? LegendManagement.CollectManagedIds(db, tr, registry) : null;
-        var selected = LegendManagement.SourceSelection(db, working, working.Settings, excluded, out _);
-        var analysis = DrawingAnalyzer.Analyze(db, tr, working.Settings, selected, DescriptionCatalog.Default(), excluded, trackSuppressedContents: working.Settings.RetainMissingRows);
+        var analysis = DrawingAnalyzer.AnalyzeLegend(db, tr, working, working.Settings, excluded,
+            trackSuppressedContents: working.Settings.RetainMissingRows);
         LegendRowSamples.Seed(db, tr, working, analysis);
         analysis = ManagedLegendExamples.Prepare(db, tr, working, analysis);
         analysis = LegendRowSamples.Retain(analysis, working, refresh: true);
         var composition = LegendComposition.Apply(working, analysis.Entries, refresh: true);
-        return LegendUpdatePlan.Compare(working.Rows, composition.Entries).Concat(composition.Notices).Concat(analysis.Coverage).ToArray();
+        var changes = LegendUpdatePlan.Compare(working.Rows, composition.Entries);
+        if (LegendComposition.CanKeepDrawing(working, composition.Entries))
+            changes = changes.Where(c => c.Change is "Bewaard" or "Controleren" or "Statussen gecombineerd").ToArray();
+        return analysis.SelectionNotes.Concat(changes).Concat(composition.Notices).Concat(analysis.Coverage).ToArray();
     }
 
     [CommandMethod("NLCS_LEGENDA", "NLCSLEGENDAOVERNEMEN", null, CommandFlags.Modal, null, "help-NLCSLEGENDAOVERNEMEN.html", "")]

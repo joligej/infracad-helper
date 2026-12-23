@@ -19,6 +19,7 @@ public sealed record SymbolSample(string BlockName, string DefinitionIdentity, S
     public Autodesk.AutoCAD.DatabaseServices.ObjectId SourceViewportId { get; init; }
     public IReadOnlySet<Autodesk.AutoCAD.DatabaseServices.ObjectId> FrozenLayers { get; init; } = new HashSet<Autodesk.AutoCAD.DatabaseServices.ObjectId>();
     public bool OmitManholeNumber { get; init; }
+    public bool GenericParcelNumber { get; init; }
     public string Variant { get; init; } = "";
 
     public string NormalizedDefinitionIdentity { get; init; } = string.Empty;
@@ -29,8 +30,10 @@ public sealed record SymbolSample(string BlockName, string DefinitionIdentity, S
         if (settings.MergeSymbolRotations) transform = transform.WithoutRotation();
         string definition = settings.MergeSymbolSizes && NormalizedDefinitionIdentity.Length > 0
             ? NormalizedDefinitionIdentity : DefinitionIdentity;
+        // bij perceelnummers bepaalt het attribuut ook de kleur van het voorbeeld
+        bool ignoreAttributes = settings.MergeSymbolAttributes && !GenericParcelNumber;
         return $"S:{(Variant.Length > 0 ? Variant + ":" : "")}{definition}:{transform.Signature}"
-            + (settings.MergeSymbolAttributes || AttributeIdentity.Length == 0 ? "" : ":" + AttributeIdentity);
+            + (ignoreAttributes || AttributeIdentity.Length == 0 ? "" : ":" + AttributeIdentity);
     }
 
     public string SourceXref { get; init; } = string.Empty;

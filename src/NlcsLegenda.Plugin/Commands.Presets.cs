@@ -92,7 +92,7 @@ public partial class Commands
         }
         if (!ResolvePresetTarget(ed, db, out var target, "Profiel laden naar", "laden naar"))
         { ed.WriteMessage("\nGeannuleerd."); return; }
-        settings.SourceFiles = GetTargetSettings(db, target).SourceFiles.ToList();
+        KeepSourceSelection(settings, GetTargetSettings(db, target));
         if (ApplyTargetSettings(ed, db, target, settings, "Profiel") is null)
             ed.WriteMessage($"\nProfiel \"{names[idx]}\" geladen naar {target.ContextLabel}.");
     }
